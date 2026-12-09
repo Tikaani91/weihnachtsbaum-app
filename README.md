@@ -42,4 +42,6 @@ Testdaten für einen frisch gestarteten lokalen Server: `node backend/test/testd
 - ✅ Phase 2: App-Grundgerüst: Login, Rollen-Menü, Einstellungen, lokale Datenbank, Offline-Abgleich mit Live-Updates, Bestand
 - ✅ Phase 3: Verkauf erfassen/bearbeiten: Lieferung ja/nein, Baumnummern-Vorrat (auch offline eindeutig), Stammkunden-Vorschläge, Straßensuche, Online-Bestellungen, Wechselgeld, SumUp-Kartenzahlung mit Rücksprung
 - ✅ Phase 4: Auslieferung: Karte (OpenStreetMap) mit farbigen Markern, Bäume ankreuzen und verladen, Meine Fahrt mit Tourreihenfolge (↑/↓), Zugestellt, zurück auf neu, Navigation (Google/Apple), automatische Kartenpositionen
-- ⏳ Phase 5: Admin-Ansichten und Auswertungen
+- ✅ Phase 5: Admin-Übersicht: Liste mit Suche/Filter/Löschen, Karten (unterwegs/neu/alle), Zahlen und Diagramme (Status, Beladung, Fahrerwertung, Umsatz bar/Karte), Stammdaten (Saison, Fahrer, Stammkunden, Straßen), CSV-Export, Status-Korrektur durch Admin
+- ⏳ Phase 6: Offline-Betrieb härten (Mehrgeräte-Tests)
+- ⏳ Phase 7: Datenübernahme aus dem Google Sheet, Probelauf

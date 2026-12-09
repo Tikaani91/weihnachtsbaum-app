@@ -7,6 +7,8 @@
   import { anlegen, aendern } from "../lib/sync";
   import { neueId } from "../lib/pb";
   import { geraet } from "../lib/geraet";
+  import { benutzer } from "../lib/verbindung";
+  import type { Status } from "../lib/db";
   import { gehe } from "../lib/navigation";
   import { auffuellen, belegteNummern, verbrauchen, vorrat } from "../lib/baumnummern";
   import { sumupCallbackUrl, sumupRueckmeldungHolen } from "../lib/sumup";
@@ -42,6 +44,7 @@
   let fertig = $state<{ baum_nr: number; wechselgeld: number; lieferung: boolean } | null>(null);
   let nameFokus = $state(false);
   let strasseSuche = $state("");
+  let status = $state<Status>("neu"); // nur Admin, nur beim Bearbeiten
 
   const stammkunden = liveQuery(() => db.stammkunden.toArray());
   const strassen = liveQuery(() => db.strassen.toArray());
@@ -59,11 +62,15 @@
   const zeigeBezahlung = $derived(e.lieferung === false || (e.lieferung === true && !!e.adresse.trim()));
   const wg = $derived(wechselgeld(e.geld_erhalten, e.preis));
   const sumupKey = $derived($aktiveSaison?.sumup_affiliate_key ?? "");
+  const istAdmin = $derived($benutzer?.rolle === "admin");
 
   onMount(async () => {
     if (bearbeiten) {
       original = await db.verkaeufe.get(id);
-      if (original) e = entwurfAus(original);
+      if (original) {
+        e = entwurfAus(original);
+        status = original.status;
+      }
       geldManuell = true;
     } else {
       const roh = localStorage.getItem(ENTWURF);
@@ -181,6 +188,7 @@
     const daten = alsVerkauf(e, s.id, $geraet.name);
     if (bearbeiten && original) {
       const diff = unterschiede(original as unknown as Record<string, unknown>, daten);
+      if (istAdmin && status !== original.status) diff.status = status;
       if (Object.keys(diff).length) await aendern("verkaeufe", id, diff);
       history.back();
       return;
@@ -386,6 +394,17 @@
         {/if}
         <label class="schalter gross-schalter"><input type="checkbox" bind:checked={e.bezahlt} /> Kartenzahlung erfolgreich</label>
       {/if}
+    {/if}
+
+    {#if bearbeiten && istAdmin && e.lieferung}
+      <div class="feld">
+        <label for="status">Status (nur Admin)</label>
+        <select id="status" bind:value={status}>
+          <option value="neu">neu</option>
+          <option value="verladen">verladen</option>
+          <option value="geliefert">geliefert</option>
+        </select>
+      </div>
     {/if}
 
     <div class="aktionen">

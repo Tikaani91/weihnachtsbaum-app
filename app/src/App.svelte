@@ -9,8 +9,8 @@
   import MeineFahrt from "./seiten/MeineFahrt.svelte";
   import Bestand from "./seiten/Bestand.svelte";
   import Einstellungen from "./seiten/Einstellungen.svelte";
-  import Platzhalter from "./seiten/Platzhalter.svelte";
   import Erfassen from "./seiten/Erfassen.svelte";
+  import Uebersicht from "./seiten/Uebersicht.svelte";
 
   // Rücksprung aus der SumUp-App (/sumup?smp-status=…) vor allem anderen auswerten
   sumupRueckmeldungMerken();
@@ -45,7 +45,7 @@
     {:else if $ort.seite === "erfassen"}
       {#key $ort.id}<Erfassen id={$ort.id} />{/key}
     {:else if $ort.seite === "uebersicht"}
-      <Platzhalter titel="Übersicht" phase="5" />
+      <Uebersicht reiter={$ort.id} />
     {/if}
   </main>
   <nav>

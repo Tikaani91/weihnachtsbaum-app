@@ -48,3 +48,12 @@ export const bestand = liveQuery(async () => {
 });
 
 export const fahrerListe = liveQuery(async () => (await db.fahrer.toArray()).sort((a, b) => a.name.localeCompare(b.name)));
+
+/** Alle Verkäufe der aktiven Saison (für Admin-Ansichten). */
+export const alleVerkaeufe = liveQuery(() => verkaeufeDerSaison());
+
+export const stammkundenListe = liveQuery(async () =>
+  (await db.stammkunden.toArray()).sort((a, b) => String(a.name).localeCompare(String(b.name)))
+);
+
+export const strassenAnzahl = liveQuery(() => db.strassen.count());
