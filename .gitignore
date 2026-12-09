@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.svelte-kit/
+.env
+.env.*
+!.env.example
+backend/pb_data/
+*.db
+*.log
+.DS_Store
+Thumbs.db
+# Datenexporte mit Kundendaten nie einchecken
+data/
+*.csv
+*.xlsx
