@@ -23,8 +23,8 @@ jobs:
         run: npm ci --no-audit --no-fund
         working-directory: app
 
-      - name: Regeltests
-        run: node --test backend/test/regeln.test.mjs
+      - name: Regeltests und Import-Tests
+        run: node --test backend/test/regeln.test.mjs tools/import/test/import.test.mjs
 
       - name: PocketBase laden (mit Prüfsumme)
         run: |
@@ -44,6 +44,10 @@ jobs:
           node backend/test/integration.mjs || (tail -n 100 /tmp/pb.log; exit 1)
           # Mehrere Geräte offline/online gegen denselben Server (Abnahmekriterium 2)
           (cd app && npx vitest run src/integration) || (tail -n 100 /tmp/pb.log; exit 1)
+          # Import der Beispiel-CSVs (wie aus dem Google Sheet) in eine Vorsaison
+          E=tools/import/beispiel
+          node tools/import/import.mjs --url $PB_URL --strassen $E/StrassendatenWerdohl.csv --stammkunden $E/Stammkunden_Daten.csv \
+            --online $E/Formularantworten.csv --verkaeufe $E/Datenaufnahme.csv --saison 2025 || (tail -n 100 /tmp/pb.log; exit 1)
 
   app:
     runs-on: ubuntu-latest

@@ -1,0 +1,6 @@
+Unique ID,Baum Nummer,Name,Preis,Lieferung,"Straße, Hausnummer, Stadt",Notiz,"Status (neu, verladen, geliefert)",Fahrer,Zeitpunkt neu,Zeitpunkt verladen,Zeitpunkt geliefert,E-Mailadresse (Kunde),Status geliefert E-Mail,Tourreihenfolge,Formular Import,Straßen-Suche,Hausnummer,Bezahlstatus,Bezahlart,Adresstext,Geld erhalten
+a1,1,Beispiel,"39,00 €",TRUE,"Hauptstraße 5, 58791 Werdohl",Carport,geliefert,"Fahrer X , Fahrer Y",06.12.2025 09:00:00,06.12.2025 11:00:00,06.12.2025 12:30:00,beispiel@example.org,FALSE,0,,,,bezahlt,Bar,Hauptstraße 5,"40,00 €"
+a2,2,Muster,"45,00 €",TRUE,"Bahnhofstraße 9, 58791 Werdohl",Garage,verladen,Fahrer X,06.12.2025 09:10:00,06.12.2025 11:00:00,,,FALSE,1,,,,,Karte,Bahnhofstraße 9,"0,00 €"
+a3,,,"30,00 €",FALSE,,,geliefert,,06.12.2025 09:20:00,,,,FALSE,,,,,bezahlt,Bar,,"50,00 €"
+a4,2,Online-Kunde,"42,00 €",TRUE,"Kleinhammer 2, 58791 Werdohl",,neu,,06.12.2025 09:30:00,,,online@example.org,FALSE,,05.12.2025 10:15:00,,,bezahlt,Bar,Kleinhammer 2,"50,00 €"
+,,,,,,,,,,,,,,,,,,,,,

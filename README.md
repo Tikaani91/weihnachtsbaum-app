@@ -15,6 +15,8 @@ Sie ersetzt die bisherige AppSheet-App und kommt ohne Google als Datenquelle aus
 | [docs/02-architektur-und-bauplan.md](docs/02-architektur-und-bauplan.md) | Technik, Datenbank, Sync, Phasenplan, offene Fragen |
 | [docs/03-appsheet-ist-analyse.md](docs/03-appsheet-ist-analyse.md) | Analyse der bisherigen AppSheet-App 2.0 |
 | [docs/04-betrieb-unraid.md](docs/04-betrieb-unraid.md) | Installation und Betrieb auf Unraid |
+| [docs/05-umstieg-und-probelauf.md](docs/05-umstieg-und-probelauf.md) | Datenübernahme aus dem Google Sheet, Probelauf, Umstieg |
+| [docs/06-kurzanleitung.md](docs/06-kurzanleitung.md) | Kurzanleitung für Verkauf, Fahrer und Admin (zum Ausdrucken) |
 
 ## Aufbau
 
@@ -24,6 +26,7 @@ Sie ersetzt die bisherige AppSheet-App und kommt ohne Google als Datenquelle aus
 | `backend/pb_hooks` | Server-Regeln: Statuswechsel, Rollen, Baumnummern; Fachlogik in `lib/regeln.js` |
 | `backend/test` | Regeltests (`node --test backend/test/regeln.test.mjs`) und Integrationstest |
 | `app/` | Die App (Svelte 5 + Vite, PWA): lokale Datenbank `src/lib/db.ts`, Abgleich `src/lib/sync.ts` |
+| `tools/import/` | Import der CSV-Exporte aus dem Google Sheet |
 | `backend/Dockerfile`, `docker-compose.yml` | Container für Unraid (baut App und Server zusammen) |
 
 ## Entwickeln
@@ -43,5 +46,6 @@ Testdaten für einen frisch gestarteten lokalen Server: `node backend/test/testd
 - ✅ Phase 3: Verkauf erfassen/bearbeiten: Lieferung ja/nein, Baumnummern-Vorrat (auch offline eindeutig), Stammkunden-Vorschläge, Straßensuche, Online-Bestellungen, Wechselgeld, SumUp-Kartenzahlung mit Rücksprung
 - ✅ Phase 4: Auslieferung: Karte (OpenStreetMap) mit farbigen Markern, Bäume ankreuzen und verladen, Meine Fahrt mit Tourreihenfolge (↑/↓), Zugestellt, zurück auf neu, Navigation (Google/Apple), automatische Kartenpositionen
 - ✅ Phase 5: Admin-Übersicht: Liste mit Suche/Filter/Löschen, Karten (unterwegs/neu/alle), Zahlen und Diagramme (Status, Beladung, Fahrerwertung, Umsatz bar/Karte), Stammdaten (Saison, Fahrer, Stammkunden, Straßen), CSV-Export, Status-Korrektur durch Admin
-- ⏳ Phase 6: Offline-Betrieb härten (Mehrgeräte-Tests)
-- ⏳ Phase 7: Datenübernahme aus dem Google Sheet, Probelauf
+- ✅ Phase 6: Offline-Betrieb abgesichert: kein Datenverlust bei abgelaufener Anmeldung oder abgelehnten Einträgen, „zwei Fahrer, ein Baum“, Mehrgeräte-Test gegen echten Server
+- ✅ Phase 7: Import-Werkzeug für das Google Sheet, Umstiegsplan, Probelauf-Checkliste, Kurzanleitung
+- ⏳ Probelauf auf Unraid mit echten Geräten (siehe docs/05)
