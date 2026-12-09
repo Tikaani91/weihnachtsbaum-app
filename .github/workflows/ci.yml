@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      PB_VERSION: "0.40.6"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Regeltests
+        run: node --test backend/test/regeln.test.mjs
+
+      - name: PocketBase laden (mit Prüfsumme)
+        run: |
+          base=https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}
+          wget -q $base/pocketbase_${PB_VERSION}_linux_amd64.zip $base/checksums.txt
+          grep "pocketbase_${PB_VERSION}_linux_amd64.zip" checksums.txt | sha256sum -c -
+          unzip -q pocketbase_${PB_VERSION}_linux_amd64.zip pocketbase
+
+      - name: Integrationstest gegen frischen Server
+        run: |
+          export PB_SU_EMAIL=ci@test.local PB_SU_PASS=$(openssl rand -hex 16) PB_URL=http://127.0.0.1:8099
+          ./pocketbase superuser upsert $PB_SU_EMAIL $PB_SU_PASS --dir=/tmp/pb_data
+          ./pocketbase serve --http=127.0.0.1:8099 --dir=/tmp/pb_data \
+            --migrationsDir=backend/pb_migrations --hooksDir=backend/pb_hooks --publicDir=backend/pb_public > /tmp/pb.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf $PB_URL/api/wb/status && break; sleep 1; done
+          node backend/test/integration.mjs || (tail -n 100 /tmp/pb.log; exit 1)
+
+      - name: Docker-Image bauen
+        run: docker build -t weihnachtsbaum-app:ci backend

@@ -1,0 +1,59 @@
+# 04 – Betrieb auf Unraid
+
+## 1. Container starten
+
+**Variante A – Docker Compose Manager (empfohlen)**
+
+1. In Unraid unter *Apps* das Plugin **Docker Compose Manager** installieren.
+2. Das Repository auf den Server holen, zum Beispiel per Unraid-Terminal:
+   ```bash
+   mkdir -p /mnt/user/appdata/weihnachtsbaum && cd /mnt/user/appdata/weihnachtsbaum
+   git clone https://github.com/Tikaani91/weihnachtsbaum-app.git src
+   ```
+   Das Repo ist privat. `git clone` fragt deshalb nach Benutzername und **Personal Access Token** (GitHub → Settings → Developer settings → Fine-grained token, nur Leserechte auf dieses Repo).
+3. *Docker → Compose → Add New Stack*, als Pfad `/mnt/user/appdata/weihnachtsbaum/src` angeben, dann **Compose Up**.
+4. Danach ist der Server unter `http://<unraid-ip>:8090` erreichbar.
+
+**Variante B – Kommandozeile**
+
+```bash
+cd /mnt/user/appdata/weihnachtsbaum/src
+docker compose up -d --build
+```
+
+**Update:** `git pull`, danach in Compose Manager *Compose Up* bzw. `docker compose up -d --build`.
+Neue Datenbank-Änderungen (Migrationen) laufen beim Start automatisch.
+
+## 2. Ersteinrichtung
+
+1. `http://<unraid-ip>:8090/_/` öffnen. Beim ersten Aufruf zeigt PocketBase einen Link zum Anlegen des **Superusers**. Der Link steht im Container-Log (*Docker → weihnachtsbaum → Logs*).
+   Alternativ geht es per Terminal:
+   ```bash
+   docker exec -it weihnachtsbaum /pb/pocketbase superuser upsert DEINE@MAIL STARKES-PASSWORT --dir=/pb_data
+   ```
+2. Im Dashboard unter **fahrer** die Fahrer anlegen (Name, aktiv).
+3. Unter **users** die Benutzer anlegen: E-Mail/Passwort, `rolle` (verkauf / fahrer / admin), bei Fahrern `fahrer` verknüpfen, beim Kassen-Gerät `kassengeraet` anhaken.
+4. Unter **saisons** die Saison prüfen: Startbestand, Baumnummer-Obergrenze, Preisgrenzen, PLZ/Ort.
+5. *Settings → Backups*: **automatisches Backup** täglich einschalten, z. B. mit Cron `0 3 * * *`, 7 Backups behalten.
+
+## 3. Zugang von unterwegs (für Fahrer)
+
+Die Handys der Fahrer brauchen den Server über das Internet per **HTTPS**. PWAs und die Standortfreigabe funktionieren nur mit HTTPS.
+
+**Cloudflare Tunnel (empfohlen, keine Portfreigabe nötig)**
+
+1. Eigene Domain bei Cloudflare verwalten lassen (kostenloses Konto).
+2. In Unraid den Container **cloudflared** installieren (Community Apps) und im Cloudflare-Dashboard unter *Zero Trust → Networks → Tunnels* einen Tunnel anlegen.
+3. Den Public Hostname `baum.deine-domain.de` auf den Dienst `http://<unraid-ip>:8090` zeigen lassen.
+
+**Alternative:** einen vorhandenen Reverse Proxy (Nginx Proxy Manager / SWAG) mit Let's Encrypt nutzen und Port 443 am Router freigeben.
+
+Sicherheitshinweise:
+- Das Admin-Dashboard (`/_/`) ist mit dem Superuser-Passwort geschützt. Nimm ein langes Passwort.
+- Bei Cloudflare lässt sich `/_/` zusätzlich per *Access-Policy* auf die eigene E-Mail einschränken.
+
+## 4. Datensicherung
+
+- Die Daten liegen in `/mnt/user/appdata/weihnachtsbaum/pb_data`, die Backups in `pb_data/backups`.
+- Die vorhandene Unraid-Sicherung (z. B. Plugin *Appdata Backup*) sichert den Ordner mit.
+- Wiederherstellen: im Dashboard unter *Settings → Backups → Restore*.
