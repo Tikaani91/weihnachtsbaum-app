@@ -62,3 +62,19 @@ Sicherheitshinweise:
 - Die Daten liegen in `/mnt/user/appdata/weihnachtsbaum/pb_data`, die Backups in `pb_data/backups`.
 - Die vorhandene Unraid-Sicherung (z. B. Plugin *Appdata Backup*) sichert den Ordner mit.
 - Wiederherstellen: im Dashboard unter *Settings → Backups → Restore*.
+
+## 5. Karte und Kartenpositionen
+
+- Die Karte nutzt **OpenStreetMap**. Angesehene Kartenausschnitte merkt sich die App, damit sie auch bei schlechtem Netz lädt.
+- Lieferadressen wandelt der Server einmal pro Minute in Kartenpositionen um. Dafür nutzt er den kostenlosen Dienst **Nominatim** (OpenStreetMap).
+  Übertragen wird **nur die Adresse**, kein Name, keine E-Mail. Findet Nominatim die Hausnummer nicht, wird die Straße verwendet.
+- **Datenschutz:** Wer keine Adressen an Nominatim senden möchte, setzt im Container die Umgebungsvariable `WB_GEOKODIERUNG=aus`. Dann erscheinen nur Bäume auf der Karte, deren Straße im Straßenverzeichnis Koordinaten hat.
+- Empfohlen von Nominatim: einen Kontakt angeben, z. B. `WB_GEO_KONTAKT=baum.deine-domain.de`. Ein eigener Nominatim-Server geht über `WB_NOMINATIM_URL`.
+
+In `docker-compose.yml` unter `environment:` eintragen, zum Beispiel:
+
+```yaml
+    environment:
+      - TZ=Europe/Berlin
+      - WB_GEO_KONTAKT=baum.deine-domain.de
+```

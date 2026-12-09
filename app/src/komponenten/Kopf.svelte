@@ -33,7 +33,7 @@
   header {
     position: sticky;
     top: 0;
-    z-index: 10;
+    z-index: 1000; /* über der Karte (Leaflet nutzt bis 1000 intern: Panes 400–700) */
     display: flex;
     align-items: center;
     justify-content: space-between;

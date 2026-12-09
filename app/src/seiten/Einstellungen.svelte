@@ -89,6 +89,13 @@
       <input type="checkbox" bind:checked={$geraet.sumup} />
       SumUp installiert (Kartenzahlung anbieten)
     </label>
+    <div class="feld">
+      <label for="navi">Navigation öffnen mit</label>
+      <select id="navi" bind:value={$geraet.navi}>
+        <option value="google">Google Maps</option>
+        <option value="apple">Apple Karten</option>
+      </select>
+    </div>
   </div>
 
   <h2>Abgleich</h2>

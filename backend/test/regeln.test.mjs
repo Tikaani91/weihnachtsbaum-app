@@ -84,3 +84,21 @@ test("Bargeld: Vorschlag aufgerundet auf 10 €, Wechselgeld", () => {
   assert.equal(R.vorschlagGeldErhalten(0), 0);
   assert.equal(R.wechselgeld(50, 37.5), 12.5);
 });
+
+const G = require("../pb_hooks/lib/geo.js");
+
+test("Geokodierung: wann nötig", () => {
+  assert.equal(G.brauchtGeokodierung("Hauptstr. 1, 58791 Werdohl", ""), true);
+  assert.equal(G.brauchtGeokodierung("Hauptstr. 1, 58791 Werdohl", "Hauptstr. 1, 58791 Werdohl"), false);
+  assert.equal(G.brauchtGeokodierung("", ""), false);
+});
+
+test("Geokodierung: Nominatim-Antwort und Straßenname", () => {
+  assert.deepEqual(G.ausNominatim([{ lat: "51.25", lon: "7.76" }]), { lat: 51.25, lng: 7.76 });
+  assert.equal(G.ausNominatim([]), null);
+  assert.equal(G.strassenName("Hauptstraße 12a, 58791 Werdohl"), "Hauptstraße");
+  assert.equal(G.strassenName("Am Hagen 3-5, 58791 Werdohl"), "Am Hagen");
+  assert.equal(G.ohneHausnummer("Am Hagen 12, 58791 Werdohl"), "Am Hagen, 58791 Werdohl");
+  assert.equal(G.ohneHausnummer("Am Hagen, 58791 Werdohl"), "");
+  assert.ok(G.nominatimUrl("", "Am Hagen 3, 58791 Werdohl").includes("q=Am%20Hagen%203%2C%2058791%20Werdohl"));
+});

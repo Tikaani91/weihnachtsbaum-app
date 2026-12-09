@@ -64,6 +64,18 @@ export default defineConfig({
         navigateFallback: "/index.html",
         // API und Admin-Dashboard nie aus dem Cache bedienen
         navigateFallbackDenylist: [/^\/api\//, /^\/_\//],
+        // Angesehene Kartenkacheln merken, damit die Karte auch bei schlechtem Netz lädt
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/tile\.openstreetmap\.org\//,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "kartenkacheln",
+              expiration: { maxEntries: 1500, maxAgeSeconds: 30 * 24 * 3600 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
       },
     }),
   ],

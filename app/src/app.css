@@ -108,7 +108,8 @@ button {
 
 .seite {
   padding: 1rem;
-  padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  /* Platz für Menü unten und ggf. Aktionsleiste */
+  padding-bottom: calc(160px + env(safe-area-inset-bottom));
   max-width: 720px;
   margin: 0 auto;
 }
@@ -121,4 +122,33 @@ h1 {
 h2 {
   font-size: 1.1rem;
   margin: 1.5rem 0 0.5rem;
+}
+
+/* Kartenmarker (Leaflet-HTML liegt außerhalb der Komponenten, daher global) */
+.wb-marker {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: 14px;
+  border: 3px solid #fff;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
+  background: var(--grau);
+}
+.wb-neu {
+  background: var(--rot);
+}
+.wb-verladen {
+  background: var(--orange);
+}
+.wb-geliefert {
+  background: #2e9e4f;
+}
+.wb-gewaehlt {
+  transform: scale(1.35);
+  border-color: #111;
 }

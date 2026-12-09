@@ -29,6 +29,7 @@ jobs:
 
       - name: Integrationstest gegen frischen Server
         run: |
+          export WB_GEOKODIERUNG=aus  # im Test keine Anfragen an Nominatim
           export PB_SU_EMAIL=ci@test.local PB_SU_PASS=$(openssl rand -hex 16) PB_URL=http://127.0.0.1:8099
           ./pocketbase superuser upsert $PB_SU_EMAIL $PB_SU_PASS --dir=/tmp/pb_data
           ./pocketbase serve --http=127.0.0.1:8099 --dir=/tmp/pb_data \
@@ -65,7 +66,7 @@ jobs:
         run: docker build -f backend/Dockerfile -t weihnachtsbaum-app:ci .
       - name: Container starten und prüfen
         run: |
-          docker run -d --name wb -p 8090:8090 weihnachtsbaum-app:ci
+          docker run -d --name wb -e WB_GEOKODIERUNG=aus -p 8090:8090 weihnachtsbaum-app:ci
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8090/api/wb/status && break; sleep 1; done
           curl -sf http://127.0.0.1:8090/ | grep -q "Weihnachtsbaum-App"
           curl -sf http://127.0.0.1:8090/manifest.webmanifest | grep -q "Bäume"
