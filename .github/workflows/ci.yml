@@ -36,5 +36,36 @@ jobs:
           for i in $(seq 1 30); do curl -sf $PB_URL/api/wb/status && break; sleep 1; done
           node backend/test/integration.mjs || (tail -n 100 /tmp/pb.log; exit 1)
 
-      - name: Docker-Image bauen
-        run: docker build -t weihnachtsbaum-app:ci backend
+  app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Typprüfung
+        run: npm run check
+      - name: Tests (Offline-Abgleich)
+        run: npm test
+      - name: Build
+        run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: [backend, app]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Docker-Image bauen (App + Server)
+        run: docker build -f backend/Dockerfile -t weihnachtsbaum-app:ci .
+      - name: Container starten und prüfen
+        run: |
+          docker run -d --name wb -p 8090:8090 weihnachtsbaum-app:ci
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8090/api/wb/status && break; sleep 1; done
+          curl -sf http://127.0.0.1:8090/ | grep -q "Weihnachtsbaum-App"
+          curl -sf http://127.0.0.1:8090/manifest.webmanifest | grep -q "Bäume"

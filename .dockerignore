@@ -1,0 +1,6 @@
+**/node_modules
+app/dist
+backend/pb_data
+.git
+.github
+docs

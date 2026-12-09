@@ -1,0 +1,16 @@
+{
+  "extends": "@tsconfig/svelte/tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowJs": true,
+    "checkJs": false,
+    "types": ["vite/client", "vite-plugin-pwa/client"],
+    "paths": { "@regeln": ["../backend/pb_hooks/lib/regeln.js"] }
+  },
+  "include": ["src/**/*.ts", "src/**/*.svelte"]
+}

@@ -12,7 +12,11 @@
    ```
    Das Repo ist privat. `git clone` fragt deshalb nach Benutzername und **Personal Access Token** (GitHub → Settings → Developer settings → Fine-grained token, nur Leserechte auf dieses Repo).
 3. *Docker → Compose → Add New Stack*, als Pfad `/mnt/user/appdata/weihnachtsbaum/src` angeben, dann **Compose Up**.
-4. Danach ist der Server unter `http://<unraid-ip>:8090` erreichbar.
+4. Der erste Build dauert einige Minuten, weil dabei auch die App gebaut wird. Danach gilt:
+   - die **App**: `http://<unraid-ip>:8090/`
+   - das **Admin-Dashboard**: `http://<unraid-ip>:8090/_/`
+
+   Auf dem Handy lässt sich die App erst über die HTTPS-Adresse installieren (Abschnitt 3): Android/Chrome „Zum Startbildschirm hinzufügen“, iPhone/Safari „Teilen → Zum Home-Bildschirm“.
 
 **Variante B – Kommandozeile**
 
