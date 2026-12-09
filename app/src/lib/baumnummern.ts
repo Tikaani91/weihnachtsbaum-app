@@ -25,7 +25,7 @@ export async function belegteNummern(saisonId: string): Promise<Set<number>> {
 
 /** Vorrat auffüllen, wenn er knapp wird (nur mit Netz; Fehler werden ignoriert). */
 export async function auffuellen(saisonId: string, geraet: string): Promise<void> {
-  if (!navigator.onLine || !pb.authStore.isValid) return;
+  if ((typeof navigator !== "undefined" && navigator.onLine === false) || !pb.authStore.isValid) return;
   const belegt = await belegteNummern(saisonId);
   const frei = (await vorrat(saisonId)).filter((n) => !belegt.has(n));
   if (frei.length >= MINDESTVORRAT) return;

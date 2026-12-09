@@ -62,11 +62,19 @@ function pruefeStatuswechsel(alt, neu, rolle) {
 
 /**
  * Darf die Fahrer-Zuordnung geändert werden?
- * Fahrer/Admin immer; alle anderen nur beim Zurücksetzen auf "neu" mit leerer Liste.
+ * Admin immer. Fahrer ja – aber einen Baum, der schon auf einem anderen Fahrzeug liegt,
+ * nicht "wegverladen" (zwei Fahrer verladen denselben Baum offline: der Erste gewinnt).
+ * Alle anderen nur beim Zurücksetzen auf "neu" mit leerer Liste.
  */
-function pruefeFahrerAenderung(altListe, neuListe, neuStatus, rolle) {
+function pruefeFahrerAenderung(altListe, neuListe, neuStatus, rolle, altStatus) {
   if (gleicheListe(altListe, neuListe)) return null;
-  if (rolle === "fahrer" || rolle === "admin") return null;
+  if (rolle === "admin") return null;
+  if (rolle === "fahrer") {
+    if (altStatus === "verladen" && neuStatus === "verladen" && (altListe || []).length > 0) {
+      return "Dieser Baum wurde bereits von einem anderen Fahrer verladen.";
+    }
+    return null;
+  }
   if (neuStatus === "neu" && neuListe.length === 0) return null;
   return "Nur Fahrer dürfen die Fahrer-Zuordnung ändern.";
 }

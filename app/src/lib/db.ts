@@ -91,7 +91,9 @@ class WbDb extends Dexie {
   meta!: Table<Meta, string>;
 
   constructor() {
-    super("weihnachtsbaum");
+    // Tests können je simuliertem Gerät eine eigene IndexedDB-Instanz vorgeben
+    const optionen = (globalThis as { __wbDbOptionen?: ConstructorParameters<typeof Dexie>[1] }).__wbDbOptionen;
+    super("weihnachtsbaum", optionen);
     this.version(1).stores({
       verkaeufe: "id, saison, status, baum_nr, updated",
       saisons: "id, jahr",

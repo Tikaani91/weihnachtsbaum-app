@@ -17,6 +17,8 @@ export interface Server {
   eins(c: SyncCollection, id: string): Promise<Basis | null>;
   seit(c: SyncCollection, stand: string): Promise<Basis[]>;
   alleIds(c: SyncCollection): Promise<string[]>;
+  /** Anmeldung beim Server wirklich gültig? (false = neu anmelden; wirft bei Netzfehler) */
+  anmeldungPruefen(): Promise<boolean>;
 }
 
 export interface SyncZustand {
@@ -26,6 +28,7 @@ export interface SyncZustand {
   fehler: number;
   letzter: string;
   meldung: string;
+  anmeldungNoetig: boolean; // Anmeldung abgelaufen: nichts senden, nichts verwerfen
 }
 
 export const syncZustand = writable<SyncZustand>({
@@ -35,6 +38,7 @@ export const syncZustand = writable<SyncZustand>({
   fehler: 0,
   letzter: "",
   meldung: "",
+  anmeldungNoetig: false,
 });
 
 let server: Server | null = null;
@@ -42,9 +46,22 @@ let laeuft = false;
 let nochmal = false;
 let vollerAbgleichFaellig = true;
 
+/** Abbruch des Abgleichs, weil die Anmeldung erneuert werden muss (Daten bleiben erhalten). */
+class AnmeldungNoetig extends Error {}
+
 export function serverSetzen(s: Server | null): void {
   server = s;
   vollerAbgleichFaellig = true;
+}
+
+/** Nur die Felder, die an den Server gehen (ohne lokale Hilfsfelder und Systemfelder). */
+function serverFelder(r: Record<string, unknown>): Record<string, unknown> {
+  const d: Record<string, unknown> = {};
+  for (const [k, w] of Object.entries(r)) {
+    if (k.startsWith("_") || ["id", "created", "updated", "collectionId", "collectionName", "expand"].includes(k)) continue;
+    if (w !== undefined) d[k] = w;
+  }
+  return d;
 }
 
 /** Felder, die nur der Server verwaltet bzw. die PocketBase zusätzlich mitschickt. */
@@ -75,6 +92,15 @@ export async function anlegen(c: SyncCollection, daten: Record<string, unknown>,
 /** Felder eines Datensatzes ändern. */
 export async function aendern(c: SyncCollection, id: string, daten: Record<string, unknown>): Promise<void> {
   await db.transaction("rw", tabelle(c), db.outbox, async () => {
+    const alt = await tabelle(c).get(id);
+    if (alt?._fehler) {
+      // Vom Server abgelehnte Neuanlage (z. B. doppelte Baumnummer): korrigiert erneut als Neuanlage senden
+      const voll = serverFelder({ ...alt, ...daten });
+      await tabelle(c).put({ ...alt, ...daten, _lokal: true, _fehler: undefined });
+      await db.outbox.where("recordId").equals(id).delete();
+      await db.outbox.add({ collection: c, recordId: id, op: "create", daten: voll, erstellt: new Date().toISOString() });
+      return;
+    }
     await tabelle(c).update(id, { ...daten, _lokal: true });
     await db.outbox.add({ collection: c, recordId: id, op: "update", daten, erstellt: new Date().toISOString() });
   });
@@ -103,12 +129,15 @@ export async function uebernehmen(c: SyncCollection, roh: Record<string, unknown
   for (const e of offen) stand = { ...stand, ...e.daten };
   if (offen.length) stand._lokal = true;
   else delete stand._lokal;
+  delete stand._fehler;
   await tabelle(c).put(stand);
 }
 
 async function entfernen(c: SyncCollection, id: string): Promise<void> {
   const offen = await db.outbox.where("recordId").equals(id).filter((e) => !e.fehler).count();
-  if (!offen) await tabelle(c).delete(id);
+  const lokal = await tabelle(c).get(id);
+  // Abgelehnte Neuanlagen gibt es auf dem Server (noch) nicht – sie bleiben, bis sie korrigiert sind
+  if (!offen && !lokal?._fehler) await tabelle(c).delete(id);
 }
 
 /** Bei abgelehnten Änderungen: den echten Server-Stand wiederherstellen. */
@@ -147,12 +176,21 @@ async function senden(): Promise<void> {
       if (antwort) await uebernehmen(e.collection, antwort);
     } catch (err) {
       if (istNetzfehler(err)) throw err; // später erneut versuchen
+      // Abgelaufene Anmeldung sieht für den Server wie "nicht erlaubt" aus – vorher prüfen, sonst ginge Arbeit verloren
+      if (!(await server.anmeldungPruefen())) throw new AnmeldungNoetig();
       await markiereFehler(e, fehlertext(err));
     }
   }
 }
 
 async function markiereFehler(e: OutboxEintrag, text: string): Promise<void> {
+  if (e.op === "create") {
+    // Neuanlage abgelehnt: NICHT verwerfen (z. B. verkaufter Baum), sondern zur Korrektur markieren
+    await db.outbox.where("recordId").equals(e.recordId).filter((x) => x.nr !== e.nr).delete();
+    await db.outbox.update(e.nr!, { fehler: text });
+    await tabelle(e.collection).update(e.recordId, { _fehler: text, _lokal: true });
+    return;
+  }
   await db.outbox.update(e.nr!, { fehler: text });
   // Folgeänderungen am selben Datensatz würden ebenfalls scheitern
   await db.outbox
@@ -197,13 +235,28 @@ async function zaehlen(): Promise<void> {
   }));
 }
 
-/** Einen Abgleich durchführen (läuft nie doppelt). */
-export async function abgleichen(): Promise<void> {
-  if (laeuft) {
+let laufenderAbgleich: Promise<void> | null = null;
+
+/**
+ * Einen Abgleich durchführen. Läuft nie doppelt: Wer während eines laufenden Abgleichs aufruft,
+ * bekommt dessen Promise (inklusive einer weiteren Runde für die neuen Änderungen).
+ */
+export function abgleichen(): Promise<void> {
+  if (laeuft && laufenderAbgleich) {
     nochmal = true;
+    return laufenderAbgleich;
+  }
+  laufenderAbgleich = abgleichDurchfuehren().finally(() => (laufenderAbgleich = null));
+  return laufenderAbgleich;
+}
+
+async function abgleichDurchfuehren(): Promise<void> {
+  if (!server) return;
+  if (!server.angemeldet()) {
+    syncZustand.update((z) => ({ ...z, anmeldungNoetig: true }));
+    await zaehlen();
     return;
   }
-  if (!server || !server.angemeldet()) return;
   laeuft = true;
   syncZustand.update((z) => ({ ...z, laeuft: true }));
   try {
@@ -214,8 +267,12 @@ export async function abgleichen(): Promise<void> {
       await holen(voll);
       if (voll) vollerAbgleichFaellig = false;
     } while (nochmal);
-    syncZustand.update((z) => ({ ...z, online: true, letzter: new Date().toISOString(), meldung: "" }));
+    syncZustand.update((z) => ({ ...z, online: true, letzter: new Date().toISOString(), meldung: "", anmeldungNoetig: false }));
   } catch (err) {
+    if (err instanceof AnmeldungNoetig) {
+      syncZustand.update((z) => ({ ...z, anmeldungNoetig: true, meldung: "Anmeldung abgelaufen – bitte neu anmelden." }));
+      return;
+    }
     syncZustand.update((z) => ({ ...z, online: !istNetzfehler(err) ? z.online : false, meldung: fehlertext(err) }));
   } finally {
     laeuft = false;
@@ -242,9 +299,18 @@ export function vollerAbgleich(): void {
   anstossen();
 }
 
-/** Abgelehnte Änderungen verwerfen (nach Anzeige). */
+/** Hinweise zu abgelehnten Änderungen löschen. Abgelehnte Neuanlagen bleiben, bis sie korrigiert oder gelöscht sind. */
 export async function fehlerVerwerfen(): Promise<void> {
-  await db.outbox.filter((e) => !!e.fehler).delete();
+  await db.outbox.filter((e) => !!e.fehler && e.op !== "create").delete();
+  await zaehlen();
+}
+
+/** Abgelehnte Neuanlage endgültig verwerfen (nur auf Wunsch). */
+export async function neuanlageVerwerfen(c: SyncCollection, id: string): Promise<void> {
+  await db.transaction("rw", tabelle(c), db.outbox, async () => {
+    await db.outbox.where("recordId").equals(id).delete();
+    await tabelle(c).delete(id);
+  });
   await zaehlen();
 }
 
@@ -252,6 +318,7 @@ export async function fehlerVerwerfen(): Promise<void> {
 export function _zuruecksetzen(): void {
   laeuft = false;
   nochmal = false;
+  laufenderAbgleich = null;
   vollerAbgleichFaellig = true;
   if (zeitgeber) clearTimeout(zeitgeber);
   zeitgeber = null;

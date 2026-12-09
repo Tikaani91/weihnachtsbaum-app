@@ -55,6 +55,12 @@ test("Fahrer-Zuordnung", () => {
   assert.equal(R.pruefeFahrerAenderung(["f1"], ["f1"], "verladen", "verkauf"), null);
 });
 
+test("Zwei Fahrer, ein Baum: der Erste gewinnt", () => {
+  assert.notEqual(R.pruefeFahrerAenderung(["f1"], ["f2"], "verladen", "fahrer", "verladen"), null);
+  assert.equal(R.pruefeFahrerAenderung([], ["f2"], "verladen", "fahrer", "neu"), null);
+  assert.equal(R.pruefeFahrerAenderung(["f1"], ["f2"], "verladen", "admin", "verladen"), null);
+});
+
 test("Profil: Rolle Verkauf <-> Fahrer selbst wechselbar, Admin nicht", () => {
   const basis = { rolle: "verkauf", fahrer: "", kassengeraet: false };
   assert.equal(R.pruefeProfilAenderung(basis, { ...basis, rolle: "fahrer" }, false), null);

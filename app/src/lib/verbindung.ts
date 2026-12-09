@@ -31,7 +31,7 @@ function alsBenutzer(r: RecordModel | null): Benutzer | null {
 export const benutzer = writable<Benutzer | null>(alsBenutzer(pb.authStore.record));
 pb.authStore.onChange((_t, r) => benutzer.set(alsBenutzer(r)));
 
-const pbServer: Server = {
+export const pbServer: Server = {
   angemeldet: () => pb.authStore.isValid,
   anlegen: (c, d) => pb.collection(c).create(d),
   aendern: (c, id, d) => pb.collection(c).update(id, d),
@@ -53,6 +53,16 @@ const pbServer: Server = {
       batch: 500,
     }),
   alleIds: async (c) => (await pb.collection(c).getFullList({ fields: "id", batch: 1000 })).map((r) => r.id),
+  anmeldungPruefen: async () => {
+    if (!pb.authStore.isValid) return false;
+    try {
+      await pb.collection("users").authRefresh();
+      return true;
+    } catch (err) {
+      if (istNetzfehler(err)) throw err;
+      return false;
+    }
+  },
 };
 
 let gestartet = false;
@@ -94,8 +104,13 @@ export async function starten(): Promise<void> {
     await pb.collection("users").authRefresh();
   } catch (err) {
     if (!istNetzfehler(err)) {
-      await abmelden(true);
-      return;
+      // Anmeldung ungültig. Ungesendete Arbeit NIE wegwerfen: dann nur neu anmelden lassen.
+      if ((await offeneAenderungen()) > 0 || (await db.verkaeufe.filter((v) => !!v._fehler).count()) > 0) {
+        syncZustand.update((z) => ({ ...z, anmeldungNoetig: true }));
+      } else {
+        await abmelden(true);
+        return;
+      }
     }
   }
   await abgleichen();
@@ -106,12 +121,14 @@ export async function starten(): Promise<void> {
 
 export async function anmelden(email: string, passwort: string): Promise<void> {
   await pb.collection("users").authWithPassword(email, passwort);
-  await starten();
+  syncZustand.update((z) => ({ ...z, anmeldungNoetig: false, meldung: "" }));
+  if (gestartet) await abgleichen();
+  else await starten();
 }
 
-/** Ungesendete Änderungen – vor dem Abmelden warnen. */
+/** Ungesendete oder abgelehnte Änderungen – vor dem Abmelden warnen. */
 export async function offeneAenderungen(): Promise<number> {
-  return db.outbox.filter((e) => !e.fehler).count();
+  return db.outbox.count();
 }
 
 export async function abmelden(ohneRueckfrage = false): Promise<boolean> {

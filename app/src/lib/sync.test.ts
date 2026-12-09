@@ -4,7 +4,7 @@ import { ClientResponseError } from "pocketbase";
 import { get } from "svelte/store";
 import regeln from "@regeln";
 import { db, type Basis, type SyncCollection } from "./db";
-import { abgleichen, aendern, anlegen, loeschen, serverSetzen, syncZustand, _zuruecksetzen, type Server } from "./sync";
+import { abgleichen, aendern, anlegen, loeschen, neuanlageVerwerfen, serverSetzen, syncZustand, _zuruecksetzen, type Server } from "./sync";
 
 const fehler = (status: number, message = "Fehler") => new ClientResponseError({ status, response: { message, data: {} } });
 
@@ -14,6 +14,8 @@ class TestServer implements Server {
   offline = false;
   ablehnen: ((c: string, d: Record<string, unknown>) => string | null) | null = null;
   uhr = 0;
+  gueltig = true; // Anmeldung gültig?
+  ablehnenNeu: ((d: Record<string, unknown>) => string | null) | null = null;
 
   private tab(c: string) {
     if (!this.daten.has(c)) this.daten.set(c, new Map());
@@ -26,11 +28,16 @@ class TestServer implements Server {
     if (this.offline) throw fehler(0, "offline");
   }
   angemeldet() {
-    return true;
+    return this.gueltig;
+  }
+  async anmeldungPruefen() {
+    this.netz();
+    return this.gueltig;
   }
   async anlegen(c: SyncCollection, d: Record<string, unknown>) {
     this.netz();
-    const grund = this.ablehnen?.(c, d);
+    if (!this.gueltig) throw fehler(400, "Failed to create record.");
+    const grund = this.ablehnen?.(c, d) ?? this.ablehnenNeu?.(d);
     if (grund) throw fehler(400, grund);
     if (this.tab(c).has(d.id as string)) throw fehler(400, "id existiert");
     const z = this.zeit();
@@ -171,6 +178,69 @@ describe("Offline-Abgleich", () => {
     await loeschen("verkaeufe", "del");
     await abgleichen();
     expect(server.daten.get("verkaeufe")?.has("del")).toBe(false);
+  });
+});
+
+describe("Kein Datenverlust", () => {
+  test("Abgelaufene Anmeldung: nichts senden, nichts verwerfen", async () => {
+    server.gueltig = false;
+    const id = await anlegen("verkaeufe", { lieferung: false, preis: 30 });
+    await abgleichen();
+    expect(get(syncZustand).anmeldungNoetig).toBe(true);
+    expect(await db.outbox.count()).toBe(1);
+    expect(await db.verkaeufe.get(id)).toBeTruthy();
+    server.gueltig = true; // neu angemeldet
+    await abgleichen();
+    expect(server.daten.get("verkaeufe")?.has(id)).toBe(true);
+    expect(get(syncZustand).anmeldungNoetig).toBe(false);
+  });
+
+  test("Anmeldung serverseitig ungültig (Ablehnung) -> wird nicht als Fehler verworfen", async () => {
+    server.fremd("verkaeufe", { id: "v9", status: "neu" });
+    await abgleichen();
+    await aendern("verkaeufe", "v9", { status: "verladen" });
+    server.ablehnen = () => "nicht erlaubt";
+    server.gueltig = false; // Token vom Server nicht mehr akzeptiert
+    const angemeldet = server.angemeldet.bind(server);
+    server.angemeldet = () => true; // Gerät hält den Token noch für gültig
+    await abgleichen();
+    expect(get(syncZustand).anmeldungNoetig).toBe(true);
+    expect((await db.outbox.toArray())[0].fehler).toBeUndefined();
+    expect((await db.verkaeufe.get("v9"))?.status).toBe("verladen");
+    server.angemeldet = angemeldet;
+  });
+
+  test("Abgelehnte Neuanlage bleibt erhalten und lässt sich korrigiert erneut senden", async () => {
+    server.ablehnenNeu = (d) => (d.baum_nr === 7 ? "Baumnummer schon vergeben" : null);
+    const id = await anlegen("verkaeufe", { lieferung: true, baum_nr: 7, name: "Kunde", preis: 40 });
+    await abgleichen();
+    const lokal = await db.verkaeufe.get(id);
+    expect(lokal?._fehler).toContain("Baumnummer");
+    expect(get(syncZustand).fehler).toBe(1);
+
+    // Voller Abgleich darf sie nicht löschen
+    serverSetzen(server);
+    await abgleichen();
+    expect(await db.verkaeufe.get(id)).toBeTruthy();
+
+    // Korrigieren -> wird als Neuanlage mit allen Feldern gesendet
+    await aendern("verkaeufe", id, { baum_nr: 8 });
+    await abgleichen();
+    const aufServer = server.daten.get("verkaeufe")?.get(id);
+    expect(aufServer?.baum_nr).toBe(8);
+    expect(aufServer?.name).toBe("Kunde");
+    expect(aufServer?._fehler).toBeUndefined();
+    expect((await db.verkaeufe.get(id))?._fehler).toBeUndefined();
+    expect(get(syncZustand).fehler).toBe(0);
+  });
+
+  test("Abgelehnte Neuanlage nur auf ausdrücklichen Wunsch verwerfen", async () => {
+    server.ablehnenNeu = () => "abgelehnt";
+    const id = await anlegen("verkaeufe", { lieferung: false, preis: 10 });
+    await abgleichen();
+    await neuanlageVerwerfen("verkaeufe", id);
+    expect(await db.verkaeufe.get(id)).toBeUndefined();
+    expect(await db.outbox.count()).toBe(0);
   });
 });
 

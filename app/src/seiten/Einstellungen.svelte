@@ -4,7 +4,9 @@
   import { fahrerListe } from "../lib/daten";
   import { geraet } from "../lib/geraet";
   import { fehlertext } from "../lib/pb";
-  import { abgleichen, fehlerVerwerfen, syncZustand } from "../lib/sync";
+  import { abgleichen, aendern, fehlerVerwerfen, neuanlageVerwerfen, syncZustand } from "../lib/sync";
+  import { gehe } from "../lib/navigation";
+  import Login from "./Login.svelte";
   import { abmelden, benutzer, profilAendern, type Rolle } from "../lib/verbindung";
 
   const abgelehnt = liveQuery(() => db.outbox.filter((e) => !!e.fehler).toArray());
@@ -29,6 +31,10 @@
 
 <div class="seite">
   <h1>Einstellungen</h1>
+
+  {#if $syncZustand.anmeldungNoetig}
+    <div class="karte warnung"><Login erneut /></div>
+  {/if}
 
   {#if $benutzer}
     <h2>Konto</h2>
@@ -110,12 +116,22 @@
     {#if $abgelehnt && $abgelehnt.length > 0}
       <h2 class="fehler">Vom Server abgelehnt ({$abgelehnt.length})</h2>
       <p class="hinweis">Diese Änderungen wurden nicht übernommen. Auf dem Gerät gilt wieder der Stand vom Server.</p>
-      <ul>
-        {#each $abgelehnt as e (e.nr)}
-          <li><strong>{e.collection}</strong>: {e.fehler}</li>
-        {/each}
-      </ul>
-      <button class="knopf" onclick={() => fehlerVerwerfen()}>Hinweise löschen</button>
+      {#each $abgelehnt as e (e.nr)}
+        <div class="abgelehnt">
+          <p><strong>{e.op === "create" ? "Neuer Eintrag" : "Änderung"} ({e.collection})</strong>: {e.fehler}</p>
+          {#if e.op === "create"}
+            <p class="hinweis">Der Eintrag ist noch auf diesem Gerät gespeichert. Bitte korrigieren (z. B. andere Baumnummer) – er wird dann erneut gesendet.</p>
+            <div class="umschalter">
+              {#if e.collection === "verkaeufe"}<button class="knopf primaer" onclick={() => gehe("erfassen", e.recordId)}>✏️ Korrigieren</button>{/if}
+              <button class="knopf" onclick={() => aendern(e.collection, e.recordId, {})}>↻ Erneut senden</button>
+              <button class="knopf gefahr" onclick={() => confirm("Eintrag endgültig verwerfen?") && neuanlageVerwerfen(e.collection, e.recordId)}>🗑</button>
+            </div>
+          {/if}
+        </div>
+      {/each}
+      {#if $abgelehnt.some((e) => e.op !== "create")}
+        <button class="knopf" onclick={() => fehlerVerwerfen()}>Hinweise zu Änderungen löschen</button>
+      {/if}
     {/if}
   </div>
 
@@ -132,6 +148,14 @@
   .umschalter {
     display: flex;
     gap: 0.5rem;
+  }
+  .warnung {
+    border-color: var(--rot);
+  }
+  .abgelehnt {
+    border-top: 1px solid var(--rand);
+    padding-top: 0.5rem;
+    margin-bottom: 0.75rem;
   }
   .umschalter .knopf {
     flex: 1;

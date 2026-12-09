@@ -36,6 +36,7 @@
         </div>
         {#if v.adresse}<div class="adresse">{v.adresse.split(",")[0]}</div>{/if}
         {#if zusatz}<div class="hinweis">{zusatz}</div>{/if}
+        {#if v._fehler}<div class="fehler">⚠️ Vom Server abgelehnt: {v._fehler} – bitte bearbeiten</div>{/if}
       </div>
       {#if v._lokal}<span class="lokal" title="Noch nicht beim Server">⏳</span>{/if}
     </svelte:element>

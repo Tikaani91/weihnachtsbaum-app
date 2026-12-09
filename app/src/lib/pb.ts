@@ -3,7 +3,9 @@
 import PocketBase, { ClientResponseError } from "pocketbase";
 
 export const pb = new PocketBase(
-  import.meta.env.VITE_PB_URL || (typeof window !== "undefined" ? window.location.origin : "http://localhost")
+  (globalThis as { __wbPbUrl?: string }).__wbPbUrl ||
+    import.meta.env.VITE_PB_URL ||
+    (typeof window !== "undefined" ? window.location.origin : "http://localhost")
 );
 pb.autoCancellation(false);
 

@@ -16,6 +16,12 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: App-Abhängigkeiten (für den Mehrgeräte-Test)
+        run: npm ci --no-audit --no-fund
+        working-directory: app
 
       - name: Regeltests
         run: node --test backend/test/regeln.test.mjs
@@ -36,6 +42,8 @@ jobs:
             --migrationsDir=backend/pb_migrations --hooksDir=backend/pb_hooks --publicDir=backend/pb_public > /tmp/pb.log 2>&1 &
           for i in $(seq 1 30); do curl -sf $PB_URL/api/wb/status && break; sleep 1; done
           node backend/test/integration.mjs || (tail -n 100 /tmp/pb.log; exit 1)
+          # Mehrere Geräte offline/online gegen denselben Server (Abnahmekriterium 2)
+          (cd app && npx vitest run src/integration) || (tail -n 100 /tmp/pb.log; exit 1)
 
   app:
     runs-on: ubuntu-latest

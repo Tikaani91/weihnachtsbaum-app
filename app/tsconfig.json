@@ -9,8 +9,21 @@
     "skipLibCheck": true,
     "allowJs": true,
     "checkJs": false,
-    "types": ["vite/client", "vite-plugin-pwa/client"],
-    "paths": { "@regeln": ["../backend/pb_hooks/lib/regeln.js"] }
+    "types": [
+      "vite/client",
+      "vite-plugin-pwa/client"
+    ],
+    "paths": {
+      "@regeln": [
+        "../backend/pb_hooks/lib/regeln.js"
+      ]
+    }
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.svelte"
+  ],
+  "exclude": [
+    "src/integration/**"
+  ]
 }

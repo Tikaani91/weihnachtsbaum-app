@@ -7,6 +7,7 @@
 
   const status = $derived.by(() => {
     const z = $syncZustand;
+    if (z.anmeldungNoetig) return { klasse: "fehler", text: "Neu anmelden" };
     if (z.fehler > 0) return { klasse: "fehler", text: `${z.fehler} abgelehnt` };
     if (!z.online) return { klasse: "offline", text: z.offen ? `Offline · ${z.offen} offen` : "Offline" };
     if (z.laeuft) return { klasse: "laeuft", text: "Abgleich …" };

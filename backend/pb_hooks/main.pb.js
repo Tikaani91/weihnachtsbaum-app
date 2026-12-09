@@ -59,7 +59,8 @@ onRecordUpdateRequest((e) => {
     alt.getStringSlice("fahrer"),
     rec.getStringSlice("fahrer"),
     sNeu,
-    rolle
+    rolle,
+    sAlt
   );
   if (fahrerFehler) throw new ForbiddenError(fahrerFehler);
 

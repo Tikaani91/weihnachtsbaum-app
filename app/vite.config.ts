@@ -82,5 +82,7 @@ export default defineConfig({
   test: {
     environment: "node",
     setupFiles: ["fake-indexeddb/auto"],
+    // Mehrgeräte-Test braucht einen laufenden Server (PB_URL) – sonst überspringen
+    exclude: process.env.PB_URL ? ["**/node_modules/**"] : ["**/node_modules/**", "src/integration/**"],
   },
 });
