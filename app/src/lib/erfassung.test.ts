@@ -1,0 +1,129 @@
+import { describe, expect, test } from "vitest";
+import type { Saison } from "./db";
+import {
+  adresseBilden,
+  alsVerkauf,
+  baumnummerVorschlag,
+  leererEntwurf,
+  pruefeEntwurf,
+  stammkundeAnzeige,
+  suche,
+  sumupLink,
+  sumupRueckmeldung,
+  unterschiede,
+  type Entwurf,
+} from "./erfassung";
+
+const saison: Saison = {
+  id: "s1",
+  jahr: 2026,
+  aktiv: true,
+  startbestand: 300,
+  baumnr_max: 270,
+  preis_min: 1,
+  preis_max: 100,
+  plz: "58791",
+  ort: "Werdohl",
+};
+
+const lieferung = (x: Partial<Entwurf> = {}): Entwurf => ({
+  ...leererEntwurf("abc"),
+  lieferung: true,
+  baum_nr: 12,
+  name: "Meier",
+  adresse: "Hauptstraße 3, 58791 Werdohl",
+  preis: 39,
+  bezahlart: "bar",
+  geld_erhalten: 40,
+  bezahlt: true,
+  ...x,
+});
+
+describe("Adresse und Anzeige", () => {
+  test("Adresse wie in AppSheet", () => {
+    expect(adresseBilden("Hauptstraße", "3a", "58791", "Werdohl")).toBe("Hauptstraße 3a, 58791 Werdohl");
+  });
+  test("Stammkunde: Name – Straße", () => {
+    expect(stammkundeAnzeige({ id: "1", name: "Meier", adresse: "Hauptstraße 3, 58791 Werdohl" })).toBe("Meier – Hauptstraße 3");
+  });
+  test("Suche: ab 2 Zeichen, Wortanfang zuerst", () => {
+    const l = ["Kleinmeier", "Meier", "Müller"];
+    expect(suche(l, "m", (x) => x)).toEqual([]);
+    expect(suche(l, "mei", (x) => x)).toEqual(["Meier", "Kleinmeier"]);
+  });
+});
+
+describe("Baumnummer", () => {
+  test("kleinste freie aus dem Vorrat", () => {
+    expect(baumnummerVorschlag([7, 5, 6], new Set([5]), 270)).toEqual({ nummer: 6, vorlaeufig: false });
+  });
+  test("ohne Vorrat: höchste + 1, vorläufig", () => {
+    expect(baumnummerVorschlag([], new Set([3, 9]), 270)).toEqual({ nummer: 10, vorlaeufig: true });
+  });
+  test("Obergrenze erreicht: keine Nummer", () => {
+    expect(baumnummerVorschlag([], new Set([270]), 270).nummer).toBe(0);
+  });
+});
+
+describe("Prüfung vor dem Speichern", () => {
+  test("gültige Lieferung", () => {
+    expect(pruefeEntwurf(lieferung(), saison, new Set())).toEqual([]);
+  });
+  test("Lieferung nicht gewählt", () => {
+    expect(pruefeEntwurf(leererEntwurf("x"), saison, new Set()).length).toBeGreaterThan(0);
+  });
+  test("vergebene Baumnummer", () => {
+    expect(pruefeEntwurf(lieferung(), saison, new Set([12]))).toContain("Baumnummer 12 ist schon vergeben.");
+  });
+  test("Bar: zu wenig Geld und nicht bestätigt", () => {
+    const f = pruefeEntwurf(lieferung({ geld_erhalten: 20, bezahlt: false }), saison, new Set());
+    expect(f).toContain("Erhaltenes Geld ist weniger als der Preis.");
+    expect(f).toContain("Bitte „bezahlt“ bestätigen.");
+  });
+  test("Karte braucht kein Bargeld", () => {
+    expect(pruefeEntwurf(lieferung({ bezahlart: "karte", geld_erhalten: 0, bezahlt: false }), saison, new Set())).toEqual([]);
+  });
+  test("Mitnahme braucht nur Preis", () => {
+    const m = { ...leererEntwurf("m"), lieferung: false, preis: 30, bezahlart: "bar" as const, geld_erhalten: 50, bezahlt: true };
+    expect(pruefeEntwurf(m, saison, new Set())).toEqual([]);
+  });
+  test("Bezahlart muss gewählt sein", () => {
+    expect(pruefeEntwurf(lieferung({ bezahlart: "" }), saison, new Set())).toContain("Bitte Bezahlart wählen (Bar oder Karte).");
+  });
+  test("ungültige E-Mail", () => {
+    expect(pruefeEntwurf(lieferung({ email: "kaputt" }), saison, new Set())).toContain("E-Mail-Adresse ist ungültig.");
+  });
+});
+
+describe("Speichern", () => {
+  test("Mitnahme: keine Lieferdaten", () => {
+    const d = alsVerkauf({ ...lieferung(), lieferung: false }, "s1", "Kasse 1");
+    expect(d.baum_nr).toBe(0);
+    expect(d.adresse).toBe("");
+    expect(d.geraet).toBe("Kasse 1");
+  });
+  test("Karte: kein Bargeld gespeichert", () => {
+    expect(alsVerkauf(lieferung({ bezahlart: "karte" }), "s1", "").geld_erhalten).toBe(0);
+  });
+  test("Bearbeiten: nur Änderungen", () => {
+    expect(unterschiede({ name: "A", preis: 30, notiz: "" }, { name: "A", preis: 35, notiz: "" })).toEqual({ preis: 35 });
+  });
+});
+
+describe("SumUp", () => {
+  test("Link enthält Betrag, Vorgang und Rücksprung", () => {
+    const l = sumupLink({ betrag: 39, titel: "Baumverkauf-12", email: "a@b.de", affiliateKey: "KEY", vorgang: "abc", callback: "https://baum.example/sumup" });
+    expect(l.startsWith("sumupmerchant://pay/1.0?")).toBe(true);
+    const p = new URLSearchParams(l.split("?")[1]);
+    expect(p.get("total")).toBe("39.00");
+    expect(p.get("currency")).toBe("EUR");
+    expect(p.get("foreign-tx-id")).toBe("abc");
+    expect(p.get("callback")).toBe("https://baum.example/sumup");
+    expect(p.get("receipt-email")).toBe("a@b.de");
+  });
+  test("Rückmeldung auswerten", () => {
+    expect(sumupRueckmeldung("?smp-status=success&foreign-tx-id=abc")).toEqual({ erfolg: true, vorgang: "abc", meldung: "" });
+    expect(sumupRueckmeldung("?smp-status=failed&smp-message=Abbruch&foreign-tx-id=abc")?.erfolg).toBe(false);
+    expect(sumupRueckmeldung("?x=1")).toBeNull();
+  });
+});

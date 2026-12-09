@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { Verkauf } from "../lib/db";
 
-  let { v, zusatz = "" }: { v: Verkauf; zusatz?: string } = $props();
+  let { v, zusatz = "", onclick }: { v: Verkauf; zusatz?: string; onclick?: () => void } = $props();
 </script>
 
-<div class="zeile karte status-{v.status}">
+<svelte:element this={onclick ? "button" : "div"} class="zeile karte status-{v.status}" {onclick} role={onclick ? "button" : undefined}>
   <div class="nr">{v.baum_nr || "–"}</div>
   <div class="inhalt">
     <div class="name">
@@ -14,10 +14,14 @@
     {#if zusatz}<div class="hinweis">{zusatz}</div>{/if}
   </div>
   {#if v._lokal}<span class="lokal" title="Noch nicht beim Server">⏳</span>{/if}
-</div>
+</svelte:element>
 
 <style>
   .zeile {
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    color: inherit;
     display: flex;
     align-items: center;
     gap: 0.9rem;

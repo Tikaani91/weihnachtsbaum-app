@@ -34,9 +34,11 @@ cd app; npm install; npm run dev
 
 Die App läuft dann unter http://localhost:5173. Sie leitet `/api` an einen lokalen PocketBase-Server auf Port 8099 weiter (anderer Port: Umgebungsvariable `PB_DEV_URL`).
 Tests: `npm test` (App) und `node --test backend/test/regeln.test.mjs` (Regeln).
+Testdaten für einen frisch gestarteten lokalen Server: `node backend/test/testdaten.mjs` (siehe Kopf der Datei).
 
 ## Status
 
 - ✅ Phase 0/1: Server (PocketBase 0.40.6) mit Schema, Regeln und Tests
 - ✅ Phase 2: App-Grundgerüst: Login, Rollen-Menü, Einstellungen, lokale Datenbank, Offline-Abgleich mit Live-Updates, Bestand
-- ⏳ Phase 3: Verkauf erfassen
+- ✅ Phase 3: Verkauf erfassen/bearbeiten: Lieferung ja/nein, Baumnummern-Vorrat (auch offline eindeutig), Stammkunden-Vorschläge, Straßensuche, Online-Bestellungen, Wechselgeld, SumUp-Kartenzahlung mit Rücksprung
+- ⏳ Phase 4: Auslieferung (Karte, verladen, zugestellt)

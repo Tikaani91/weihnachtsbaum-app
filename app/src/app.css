@@ -80,6 +80,8 @@ button {
 
 .feld input,
 .feld select {
+  width: 100%;
+  min-width: 0;
   min-height: 48px;
   padding: 0 0.8rem;
   border: 1px solid var(--rand);

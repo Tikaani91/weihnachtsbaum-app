@@ -61,8 +61,8 @@ function bereinigen(r: Record<string, unknown>): Basis {
 // ---------------------------------------------------------------------------
 
 /** Neuen Datensatz anlegen. Gibt die (auf dem Gerät erzeugte) ID zurück. */
-export async function anlegen(c: SyncCollection, daten: Record<string, unknown>): Promise<string> {
-  const id = neueId();
+export async function anlegen(c: SyncCollection, daten: Record<string, unknown>, vorgabeId?: string): Promise<string> {
+  const id = vorgabeId || neueId();
   const jetzt = new Date().toISOString();
   await db.transaction("rw", tabelle(c), db.outbox, async () => {
     await tabelle(c).put({ ...daten, id, created: jetzt, updated: jetzt, _lokal: true });

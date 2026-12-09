@@ -46,6 +46,7 @@ export interface Saison extends Basis {
   preis_max: number;
   plz: string;
   ort: string;
+  sumup_affiliate_key?: string;
 }
 
 export interface Fahrer extends Basis {

@@ -21,7 +21,7 @@
     <p class="hinweis">Keine verladenen Bäume.</p>
   {:else}
     {#each $liste as v (v.id)}
-      <VerkaufZeile {v} zusatz={`Tour-Position ${v.tour_pos}`} />
+      <VerkaufZeile {v} onclick={() => gehe("erfassen", v.id)} zusatz={`Tour-Position ${v.tour_pos}`} />
     {/each}
   {/if}
   <p class="hinweis">Karte, Navigation und „zugestellt“ folgen in Phase 4.</p>

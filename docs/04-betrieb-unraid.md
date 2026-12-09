@@ -38,6 +38,7 @@ Neue Datenbank-Änderungen (Migrationen) laufen beim Start automatisch.
 2. Im Dashboard unter **fahrer** die Fahrer anlegen (Name, aktiv).
 3. Unter **users** die Benutzer anlegen: E-Mail/Passwort, `rolle` (verkauf / fahrer / admin), bei Fahrern `fahrer` verknüpfen, beim Kassen-Gerät `kassengeraet` anhaken.
 4. Unter **saisons** die Saison prüfen: Startbestand, Baumnummer-Obergrenze, Preisgrenzen, PLZ/Ort.
+   Für Kartenzahlung den **SumUp-Affiliate-Key** in `sumup_affiliate_key` eintragen. Den Key legt der Inhaber des SumUp-Händlerkontos im SumUp-Entwicklerbereich an (Stichwort „Affiliate Key“); als App-Kennung die Adresse der App angeben, z. B. `baum.deine-domain.de`.
 5. *Settings → Backups*: **automatisches Backup** täglich einschalten, z. B. mit Cron `0 3 * * *`, 7 Backups behalten.
 
 ## 3. Zugang von unterwegs (für Fahrer)

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { baeumeNeu } from "../lib/daten";
+  import { gehe } from "../lib/navigation";
   import VerkaufZeile from "../komponenten/VerkaufZeile.svelte";
 </script>
 
@@ -11,7 +12,7 @@
     <p class="hinweis">Keine offenen Lieferungen.</p>
   {:else}
     {#each $baeumeNeu as v (v.id)}
-      <VerkaufZeile {v} zusatz={v.preis ? `${v.preis.toLocaleString("de-DE", { style: "currency", currency: "EUR" })}` : ""} />
+      <VerkaufZeile {v} onclick={() => gehe("erfassen", v.id)} zusatz={v.preis ? `${v.preis.toLocaleString("de-DE", { style: "currency", currency: "EUR" })}` : ""} />
     {/each}
   {/if}
   <p class="hinweis">Karte und „verladen“ folgen in Phase 4.</p>

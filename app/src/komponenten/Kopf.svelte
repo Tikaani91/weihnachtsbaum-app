@@ -17,7 +17,7 @@
 
 <header>
   <div class="titel">
-    <strong>🌲 Weihnachtsbäume</strong>
+    <strong class="name">🌲 Bäume</strong>
     {#if $benutzer}<span class="rolle">{rollenText[$benutzer.rolle]}</span>{/if}
   </div>
   <button
@@ -44,6 +44,8 @@
   }
   .titel {
     display: flex;
+    min-width: 0;
+    white-space: nowrap;
     align-items: center;
     gap: 0.5rem;
   }
@@ -65,6 +67,8 @@
     color: var(--text);
     font-size: 0.8rem;
     font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .punkt {
     width: 10px;

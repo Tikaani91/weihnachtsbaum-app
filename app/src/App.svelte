@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { benutzer, starten } from "./lib/verbindung";
-  import { menue, seite, gehe } from "./lib/navigation";
+  import { menue, ort, gehe } from "./lib/navigation";
+  import { sumupRueckmeldungMerken } from "./lib/sumup";
   import Kopf from "./komponenten/Kopf.svelte";
   import Login from "./seiten/Login.svelte";
   import BaeumeNeu from "./seiten/BaeumeNeu.svelte";
@@ -9,6 +10,10 @@
   import Bestand from "./seiten/Bestand.svelte";
   import Einstellungen from "./seiten/Einstellungen.svelte";
   import Platzhalter from "./seiten/Platzhalter.svelte";
+  import Erfassen from "./seiten/Erfassen.svelte";
+
+  // Rücksprung aus der SumUp-App (/sumup?smp-status=…) vor allem anderen auswerten
+  sumupRueckmeldungMerken();
 
   onMount(() => {
     void starten();
@@ -18,7 +23,9 @@
 
   // Seite, die es für die Rolle nicht gibt -> zur ersten erlaubten
   $effect(() => {
-    if (punkte.length && !punkte.some((p) => p.seite === $seite)) gehe(punkte[0].seite);
+    // Bearbeiten (#/erfassen/<id>) ist für alle Rollen erlaubt
+    const erlaubt = punkte.some((p) => p.seite === $ort.seite) || ($ort.seite === "erfassen" && !!$ort.id);
+    if (punkte.length && !erlaubt) gehe(punkte[0].seite);
   });
 </script>
 
@@ -27,23 +34,23 @@
 {:else}
   <Kopf />
   <main>
-    {#if $seite === "neu"}
+    {#if $ort.seite === "neu"}
       <BaeumeNeu />
-    {:else if $seite === "fahrt"}
+    {:else if $ort.seite === "fahrt"}
       <MeineFahrt />
-    {:else if $seite === "bestand"}
+    {:else if $ort.seite === "bestand"}
       <Bestand />
-    {:else if $seite === "einstellungen"}
+    {:else if $ort.seite === "einstellungen"}
       <Einstellungen />
-    {:else if $seite === "erfassen"}
-      <Platzhalter titel="Baum erfassen" phase="3" />
-    {:else if $seite === "uebersicht"}
+    {:else if $ort.seite === "erfassen"}
+      {#key $ort.id}<Erfassen id={$ort.id} />{/key}
+    {:else if $ort.seite === "uebersicht"}
       <Platzhalter titel="Übersicht" phase="5" />
     {/if}
   </main>
   <nav>
     {#each punkte as p (p.seite)}
-      <button class:aktiv={$seite === p.seite} onclick={() => gehe(p.seite)}>
+      <button class:aktiv={$ort.seite === p.seite} onclick={() => gehe(p.seite)}>
         <span class="symbol">{p.symbol}</span>
         <span>{p.titel}</span>
       </button>

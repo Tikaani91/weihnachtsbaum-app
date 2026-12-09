@@ -1,4 +1,5 @@
 // Einfache Navigation über den Teil nach "#" in der Adresse (funktioniert offline und ohne Server-Routen).
+// Format: #/seite  oder  #/seite/<id>  (z. B. #/erfassen/abc123 = Verkauf bearbeiten)
 import { readable } from "svelte/store";
 import type { Rolle } from "./verbindung";
 
@@ -30,17 +31,23 @@ export function menue(rolle: Rolle): Menuepunkt[] {
   return s.map((x) => PUNKTE[x]);
 }
 
-function ausHash(): Seite {
-  const h = location.hash.replace(/^#\/?/, "") as Seite;
-  return h in PUNKTE ? h : "neu";
+export interface Ort {
+  seite: Seite;
+  id: string;
 }
 
-export const seite = readable<Seite>(ausHash(), (set) => {
+function ausHash(): Ort {
+  const [s, id = ""] = location.hash.replace(/^#\/?/, "").split("/");
+  return { seite: (s in PUNKTE ? s : "neu") as Seite, id };
+}
+
+export const ort = readable<Ort>(ausHash(), (set) => {
   const f = () => set(ausHash());
+  f(); // Adresse kann sich seit dem Laden geändert haben (z. B. Rücksprung von SumUp)
   window.addEventListener("hashchange", f);
   return () => window.removeEventListener("hashchange", f);
 });
 
-export function gehe(s: Seite): void {
-  location.hash = "/" + s;
+export function gehe(s: Seite, id = ""): void {
+  location.hash = "/" + s + (id ? "/" + id : "");
 }
