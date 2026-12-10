@@ -103,6 +103,30 @@ export function plzImOrt(strassen: Basis[], ort: string): string[] {
   return [...new Set(strassen.filter((s) => klein(s.ort) === o && s.plz).map((s) => String(s.plz)))].sort();
 }
 
+/**
+ * Vorläufige Kartenposition gleich beim Speichern, damit der Baum sofort auf der Karte steht:
+ * bekannte Position des Stammkunden (gleiche Adresse) oder Mitte der gewählten Straße.
+ * Der Server ersetzt sie danach durch die genaue Position der Hausnummer.
+ */
+export function vorlaeufigePosition(
+  e: Pick<Entwurf, "lieferung" | "adresse" | "stammkunde" | "strasse" | "ort">,
+  strassen: Basis[],
+  stammkunden: Basis[],
+  standardOrt: string
+): { lat: number; lng: number } | null {
+  if (!e.lieferung || !e.adresse.trim()) return null;
+  const hatPos = (x?: Basis) => !!x && Number(x.lat) !== 0 && Number(x.lng) !== 0 && !!x.lat && !!x.lng;
+  if (e.stammkunde) {
+    const k = stammkunden.find((x) => x.id === e.stammkunde);
+    if (hatPos(k) && klein(k!.adresse) === klein(e.adresse)) return { lat: Number(k!.lat), lng: Number(k!.lng) };
+  }
+  if (e.strasse && klein(e.adresse).startsWith(klein(e.strasse))) {
+    const s = strassenImOrt(strassen, e.ort, standardOrt).find((x) => klein(x.name) === klein(e.strasse));
+    if (hatPos(s)) return { lat: Number(s!.lat), lng: Number(s!.lng) };
+  }
+  return null;
+}
+
 /** Anzeige eines Stammkunden in der Vorschlagsliste: "Name – Straße Nr". */
 export function stammkundeAnzeige(k: Basis): string {
   const adr = String(k.adresse || "").split(",")[0].trim();

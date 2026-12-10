@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Saison } from "./db";
 import {
+  vorlaeufigePosition,
   bekannteOrte,
   ortNormalisieren,
   plzImOrt,
@@ -149,5 +150,21 @@ describe("Orte und Straßen", () => {
     expect(plzImOrt(strassen, "Neuenrade")).toEqual(["58809"]);
     expect(ortNormalisieren("  neuenrade ")).toBe("Neuenrade");
     expect(ortNormalisieren("Bad Sassendorf")).toBe("Bad Sassendorf");
+  });
+});
+
+describe("Vorläufige Kartenposition", () => {
+  const strassen = [{ id: "s1", name: "Herbscheider Weg", ort: "Werdohl", lat: 51.26, lng: 7.78 }];
+  const kunden = [{ id: "k1", name: "Meier", adresse: "Am Hagen 12, 58791 Werdohl", lat: 51.25, lng: 7.76 }];
+  const basis = { lieferung: true, stammkunde: "", strasse: "", ort: "Werdohl" };
+  test("Mitte der gewählten Straße", () => {
+    expect(vorlaeufigePosition({ ...basis, strasse: "herbscheider weg", adresse: "Herbscheider Weg 4, 58791 Werdohl" }, strassen, kunden, "Werdohl")).toEqual({ lat: 51.26, lng: 7.78 });
+  });
+  test("Stammkunde mit gleicher Adresse", () => {
+    expect(vorlaeufigePosition({ ...basis, stammkunde: "k1", adresse: "Am Hagen 12, 58791 Werdohl" }, strassen, kunden, "Werdohl")).toEqual({ lat: 51.25, lng: 7.76 });
+  });
+  test("Adresse von Hand geändert oder unbekannt: keine Schätzung", () => {
+    expect(vorlaeufigePosition({ ...basis, strasse: "Herbscheider Weg", adresse: "Ganz woanders 1" }, strassen, kunden, "Werdohl")).toBeNull();
+    expect(vorlaeufigePosition({ ...basis, lieferung: false, adresse: "x" }, strassen, kunden, "Werdohl")).toBeNull();
   });
 });

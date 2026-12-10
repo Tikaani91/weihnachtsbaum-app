@@ -20,6 +20,7 @@
     ortNormalisieren,
     plzImOrt,
     strassenImOrt,
+    vorlaeufigePosition,
     alsVerkauf,
     baumnummerVorschlag,
     entwurfAus,
@@ -279,14 +280,16 @@
       return;
     }
     const daten = alsVerkauf(e, s.id, $geraet.name);
+    const pos = vorlaeufigePosition(e, $strassen ?? [], $stammkunden ?? [], standardOrt);
     if (bearbeiten && original) {
       const diff = unterschiede(original as unknown as Record<string, unknown>, daten);
+      if (diff.adresse !== undefined && pos) Object.assign(diff, pos); // neue Adresse: sofort grob auf die Karte
       if (istAdmin && status !== original.status) diff.status = status;
       if (Object.keys(diff).length) await aendern("verkaeufe", id, diff);
       history.back();
       return;
     }
-    await anlegen("verkaeufe", { ...daten, zeit_neu: new Date().toISOString() }, e.id);
+    await anlegen("verkaeufe", { ...daten, ...(pos ?? {}), zeit_neu: new Date().toISOString() }, e.id);
     if (e.lieferung && e.baum_nr) await verbrauchen(s.id, e.baum_nr);
     if (e.lieferung && e.alsStammkunde && !e.stammkunde) {
       await anlegen("stammkunden", { name: e.name.trim(), adresse: e.adresse.trim(), email: e.email.trim(), notiz: e.notiz.trim() });

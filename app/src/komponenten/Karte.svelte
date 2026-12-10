@@ -83,7 +83,7 @@
   </div>
 </div>
 {#if baeume.length > mitPosition.length}
-  <p class="hinweis">{baeume.length - mitPosition.length} Baum/Bäume noch ohne Kartenposition (wird vom Server ermittelt, braucht Netz).</p>
+  <p class="hinweis">{baeume.length - mitPosition.length} Baum/Bäume noch ohne Kartenposition – der Server ermittelt sie innerhalb von etwa einer Minute (braucht Netz).</p>
 {/if}
 
 <style>
