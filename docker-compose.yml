@@ -1,10 +1,10 @@
-# Für Unraid mit dem Plugin "Docker Compose Manager" oder per `docker compose up -d --build`.
+# Für Unraid mit dem Plugin "Docker Compose Manager".
+# Das Image wird lokal gebaut (Unraid-Docker hat kein buildx, das "compose build" voraussetzt):
+#   bash tools/unraid/aktualisieren.sh     (baut das Image und startet den Container neu)
 services:
   weihnachtsbaum:
-    build:
-      context: .
-      dockerfile: backend/Dockerfile
     image: weihnachtsbaum-app:latest
+    pull_policy: never # nur lokal gebautes Image verwenden, nichts aus dem Internet laden
     container_name: weihnachtsbaum
     restart: unless-stopped
     ports:
