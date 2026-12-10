@@ -110,8 +110,10 @@
     osmLaeuft = true;
     osmMeldung = "Lade Straßen von OpenStreetMap …";
     try {
-      const gefunden = await strassenLaden(ort);
-      const vorhanden = new Set(($letzteStrassen ?? []).map((s) => String(s.name).toLowerCase()));
+      const { strassen: gefunden } = await strassenLaden(ort);
+      const vorhanden = new Set(
+        ($letzteStrassen ?? []).filter((s) => String(s.ort ?? "").toLowerCase() === ort.toLowerCase() || !s.ort).map((s) => String(s.name).toLowerCase())
+      );
       const neu = gefunden.filter((s) => !vorhanden.has(s.name.toLowerCase()));
       for (const s of neu) {
         await anlegen("strassen", { name: s.name, stadtteil: "", plz: saison.plz ?? "", ort, lat: s.lat, lng: s.lng });

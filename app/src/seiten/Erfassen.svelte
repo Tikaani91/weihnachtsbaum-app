@@ -12,9 +12,14 @@
   import { gehe } from "../lib/navigation";
   import { auffuellen, belegteNummern, verbrauchen, vorrat } from "../lib/baumnummern";
   import { sumupCallbackUrl, sumupRueckmeldungHolen } from "../lib/sumup";
+  import { strassenLaden } from "../lib/osm";
   import {
     NOTIZ_VORSCHLAEGE,
     adresseBilden,
+    bekannteOrte,
+    ortNormalisieren,
+    plzImOrt,
+    strassenImOrt,
     alsVerkauf,
     baumnummerVorschlag,
     entwurfAus,
@@ -46,6 +51,8 @@
   let strasseSuche = $state("");
   let strasseGewaehlt = $state(false); // aus der Vorschlagsliste übernommen
   let status = $state<Status>("neu"); // nur Admin, nur beim Bearbeiten
+  let ortHinweis = $state("");
+  let ortLaedt = $state(false);
 
   const stammkunden = liveQuery(() => db.stammkunden.toArray());
   const strassen = liveQuery(() => db.strassen.toArray());
@@ -57,10 +64,14 @@
   const nameTreffer = $derived(
     nameFokus && !e.stammkunde ? suche($stammkunden ?? [], e.name, (k: Basis) => stammkundeAnzeige(k)) : []
   );
+  const standardOrt = $derived($aktiveSaison?.ort ?? "");
+  const strassenDesOrts = $derived(strassenImOrt($strassen ?? [], e.ort, standardOrt));
+  const orte = $derived(bekannteOrte($strassen ?? [], standardOrt));
+  const plzVorschlaege = $derived(plzImOrt($strassen ?? [], e.ort));
   const strassenTreffer = $derived(
     strasseGewaehlt
       ? []
-      : suche($strassen ?? [], strasseSuche, (s: Basis) => String(s.name)).filter((s) => String(s.name) !== strasseSuche.trim())
+      : suche(strassenDesOrts, strasseSuche, (s: Basis) => String(s.name)).filter((s) => String(s.name) !== strasseSuche.trim())
   );
   const zeigeBezahlung = $derived(e.lieferung === false || (e.lieferung === true && !!e.adresse.trim()));
   const wg = $derived(wechselgeld(e.geld_erhalten, e.preis));
@@ -120,11 +131,60 @@
     })();
   });
 
-  // Adresse aus Straße + Hausnummer bilden
+  // Ort/PLZ vorbelegen: Standard ist der Ort der Saison (z. B. Werdohl)
   $effect(() => {
     const s = $aktiveSaison;
-    if (e.strasse && e.hausnummer.trim()) e.adresse = adresseBilden(e.strasse, e.hausnummer, s?.plz ?? "", s?.ort ?? "");
+    if (geladen && s && e.lieferung === true && !e.ort && !e.stammkunde && !e.online_bestellung) {
+      e.ort = s.ort ?? "";
+      e.plz = s.plz ?? "";
+    }
   });
+
+  // Adresse aus Straße + Hausnummer + PLZ + Ort bilden
+  $effect(() => {
+    if (e.strasse && e.hausnummer.trim()) e.adresse = adresseBilden(e.strasse, e.hausnummer, e.plz, e.ort);
+  });
+
+  /** Ort wurde geändert (Feld verlassen/Enter): PLZ setzen, ggf. Straßen des Ortes nachladen. */
+  async function ortGeaendert() {
+    const ort = ortNormalisieren(e.ort);
+    e.ort = ort;
+    ortHinweis = "";
+    strasseGewaehlt = false;
+    if (!ort) return;
+    if (ort.toLowerCase() === standardOrt.toLowerCase()) {
+      e.plz = $aktiveSaison?.plz ?? e.plz;
+      return;
+    }
+    const bekannt = plzImOrt($strassen ?? [], ort);
+    if (bekannt.length === 1) e.plz = bekannt[0];
+    else if (bekannt.length === 0 && strassenImOrt($strassen ?? [], ort, standardOrt).length === 0) e.plz = "";
+    if (strassenImOrt($strassen ?? [], ort, standardOrt).length > 0) return; // schon im Verzeichnis
+
+    if (!navigator.onLine) {
+      ortHinweis = "Ohne Internet keine Straßenvorschläge für diesen Ort – Straße und PLZ einfach eintippen.";
+      return;
+    }
+    ortLaedt = true;
+    ortHinweis = `Lade Straßen von ${ort} …`;
+    try {
+      const { strassen: gefunden, plz } = await strassenLaden(ort);
+      if (gefunden.length === 0) {
+        ortHinweis = `Für „${ort}“ keine Straßen gefunden – Schreibweise prüfen oder Straße einfach eintippen.`;
+        return;
+      }
+      const eindeutigePlz = plz.length === 1 ? plz[0] : "";
+      for (const st of gefunden) {
+        await anlegen("strassen", { name: st.name, stadtteil: "", plz: eindeutigePlz, ort, lat: st.lat, lng: st.lng });
+      }
+      if (e.ort === ort && !e.plz) e.plz = eindeutigePlz || plz[0] || "";
+      ortHinweis = `${gefunden.length} Straßen von ${ort} geladen.` + (plz.length > 1 ? " Mehrere Postleitzahlen – bitte PLZ prüfen." : "");
+    } catch (err) {
+      ortHinweis = (err instanceof Error ? err.message : String(err)) + " Straße und PLZ einfach eintippen.";
+    } finally {
+      ortLaedt = false;
+    }
+  }
 
   // "Geld erhalten" vorschlagen (Preis auf 10 € aufgerundet), solange nicht von Hand geändert
   $effect(() => {
@@ -221,6 +281,7 @@
     nummerVorlaeufig = false;
     strasseSuche = "";
     strasseGewaehlt = false;
+    ortHinweis = "";
     e = leererEntwurf(neueId());
     if (!$geraet.sumup) e.bezahlart = "bar";
     window.scrollTo({ top: 0 });
@@ -324,13 +385,38 @@
         {#if !e.stammkunde && !e.online_bestellung}
           <div class="zeile2">
             <div class="feld breit2">
-              <label for="strasse">Straße</label>
+              <label for="ort">Ort</label>
+              <input
+                id="ort"
+                type="text"
+                autocomplete="off"
+                list="orte-liste"
+                bind:value={e.ort}
+                onchange={ortGeaendert}
+                onkeydown={(ev) => ev.key === "Enter" && (ev.currentTarget as HTMLInputElement).blur()}
+              />
+              <datalist id="orte-liste">
+                {#each orte as o (o)}<option value={o}></option>{/each}
+              </datalist>
+            </div>
+            <div class="feld schmal">
+              <label for="plz">PLZ</label>
+              <input id="plz" type="text" inputmode="numeric" maxlength="5" list="plz-liste" bind:value={e.plz} />
+              <datalist id="plz-liste">
+                {#each plzVorschlaege as p (p)}<option value={p}></option>{/each}
+              </datalist>
+            </div>
+          </div>
+          {#if ortHinweis}<p class="hinweis" class:laedt={ortLaedt}>{ortHinweis}</p>{/if}
+          <div class="zeile2">
+            <div class="feld breit2">
+              <label for="strasse">Straße{#if e.ort}{" in " + e.ort}{/if}</label>
               <input id="strasse" type="text" autocomplete="off" bind:value={strasseSuche} oninput={strasseGetippt} placeholder="tippen oder suchen" />
               {#each strassenTreffer as s (s.id)}
                 <button class="vorschlag" onclick={() => strasseWaehlen(s)}>{s.name}{#if s.stadtteil}<span class="hinweis"> · {s.stadtteil}</span>{/if}</button>
               {/each}
-              {#if ($strassen?.length ?? 0) === 0 && strasseSuche.trim().length >= 2}
-                <span class="hinweis">Straßenverzeichnis ist noch leer – einfach weiter tippen.</span>
+              {#if strassenDesOrts.length === 0 && strasseSuche.trim().length >= 2 && !ortLaedt}
+                <span class="hinweis">Keine Straßen für {e.ort || "diesen Ort"} im Verzeichnis – einfach weiter tippen.</span>
               {/if}
             </div>
             <div class="feld schmal">

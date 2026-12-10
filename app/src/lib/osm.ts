@@ -19,13 +19,16 @@ export function overpassAbfrage(ort: string): string {
     `[out:json][timeout:60];` +
     `area["name"="${o}"]["boundary"="administrative"]->.ort;` +
     `way(area.ort)["highway"~"^(${STRASSENARTEN})$"]["name"];` +
-    `out center tags;`
+    `out center tags;` +
+    // Stichprobe von Hausadressen für die Postleitzahl(en) des Ortes
+    `nwr(area.ort)["addr:postcode"];` +
+    `out tags 500;`
   );
 }
 
 interface OverpassElement {
   type: string;
-  tags?: { name?: string };
+  tags?: { name?: string; highway?: string; "addr:postcode"?: string };
   center?: { lat: number; lon: number };
 }
 
@@ -33,6 +36,7 @@ interface OverpassElement {
 export function strassenAusOverpass(antwort: { elements?: OverpassElement[] }): OsmStrasse[] {
   const summen = new Map<string, { lat: number; lng: number; n: number }>();
   for (const el of antwort.elements ?? []) {
+    if (el.type !== "way" || !el.tags?.highway) continue;
     const name = el.tags?.name?.trim();
     if (!name || !el.center) continue;
     const s = summen.get(name) ?? { lat: 0, lng: 0, n: 0 };
@@ -59,7 +63,31 @@ export function istUeberlastet(antwort: { remark?: string; error?: string; eleme
   return /runtime error|timeout|too busy|out of memory/i.test(antwort.remark ?? "");
 }
 
-export async function strassenLaden(ort: string, server = OVERPASS_SERVER): Promise<OsmStrasse[]> {
+/**
+ * Postleitzahl(en) des Ortes aus den Hausadressen: häufigste zuerst,
+ * seltene Ausreißer (unter 10 %, z. B. Grenzhäuser) werden weggelassen.
+ */
+export function plzAusOverpass(antwort: { elements?: OverpassElement[] }): string[] {
+  const zaehler = new Map<string, number>();
+  let gesamt = 0;
+  for (const el of antwort.elements ?? []) {
+    const p = el.tags?.["addr:postcode"]?.trim();
+    if (!p || !/^\d{5}$/.test(p)) continue;
+    zaehler.set(p, (zaehler.get(p) ?? 0) + 1);
+    gesamt++;
+  }
+  return [...zaehler.entries()]
+    .filter(([, n]) => n / gesamt >= 0.1)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([p]) => p);
+}
+
+export interface OrtDaten {
+  strassen: OsmStrasse[];
+  plz: string[]; // eine PLZ = eindeutig; mehrere = Nutzer wählt/tippt selbst
+}
+
+export async function strassenLaden(ort: string, server = OVERPASS_SERVER): Promise<OrtDaten> {
   const body = "data=" + encodeURIComponent(overpassAbfrage(ort));
   for (const url of server) {
     try {
@@ -67,7 +95,7 @@ export async function strassenLaden(ort: string, server = OVERPASS_SERVER): Prom
       if (!r.ok) continue;
       const antwort = await r.json();
       if (istUeberlastet(antwort)) continue;
-      return strassenAusOverpass(antwort);
+      return { strassen: strassenAusOverpass(antwort), plz: plzAusOverpass(antwort) };
     } catch {
       /* nächsten Server versuchen */
     }

@@ -11,6 +11,8 @@ export interface Entwurf {
   name: string;
   strasse: string; // Auswahl aus dem Straßenverzeichnis (nur Hilfsfeld)
   hausnummer: string; // nur Hilfsfeld
+  ort: string; // Ort der Lieferung (Vorauswahl: Ort der Saison) – Hilfsfeld
+  plz: string; // PLZ der Lieferung – Hilfsfeld
   adresse: string;
   notiz: string;
   email: string;
@@ -31,6 +33,8 @@ export function leererEntwurf(id: string): Entwurf {
     name: "",
     strasse: "",
     hausnummer: "",
+    ort: "",
+    plz: "",
     adresse: "",
     notiz: "",
     email: "",
@@ -68,6 +72,35 @@ export function adresseBilden(strasse: string, hausnummer: string, plz: string, 
   const s = [strasse.trim(), hausnummer.trim()].filter(Boolean).join(" ");
   const o = [plz.trim(), ort.trim()].filter(Boolean).join(" ");
   return [s, o].filter(Boolean).join(", ");
+}
+
+const klein = (s: unknown) => String(s ?? "").trim().toLowerCase();
+
+/** Ortsname vereinheitlichen: Leerzeichen säubern, "neuenrade" -> "Neuenrade". */
+export function ortNormalisieren(ort: string): string {
+  const o = ort.trim().replace(/\s+/g, " ");
+  return o && o === o.toLowerCase() ? o.charAt(0).toUpperCase() + o.slice(1) : o;
+}
+
+/** Straßen eines Ortes. Einträge ohne Ort zählen zum Standardort (älteres Verzeichnis/Import). */
+export function strassenImOrt(strassen: Basis[], ort: string, standardOrt: string): Basis[] {
+  const o = klein(ort);
+  if (!o) return [];
+  return strassen.filter((s) => klein(s.ort) === o || (!s.ort && o === klein(standardOrt)));
+}
+
+/** Alle Orte, für die es Straßen gibt (für die Vorschlagsliste im Ort-Feld). */
+export function bekannteOrte(strassen: Basis[], standardOrt: string): string[] {
+  const orte = new Map<string, string>();
+  if (standardOrt) orte.set(klein(standardOrt), standardOrt);
+  for (const s of strassen) if (s.ort && !orte.has(klein(s.ort))) orte.set(klein(s.ort), String(s.ort));
+  return [...orte.values()].sort((a, b) => a.localeCompare(b, "de"));
+}
+
+/** Postleitzahlen, die für einen Ort im Verzeichnis stehen. */
+export function plzImOrt(strassen: Basis[], ort: string): string[] {
+  const o = klein(ort);
+  return [...new Set(strassen.filter((s) => klein(s.ort) === o && s.plz).map((s) => String(s.plz)))].sort();
 }
 
 /** Anzeige eines Stammkunden in der Vorschlagsliste: "Name – Straße Nr". */

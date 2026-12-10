@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import type { Saison } from "./db";
 import {
+  bekannteOrte,
+  ortNormalisieren,
+  plzImOrt,
+  strassenImOrt,
   adresseBilden,
   alsVerkauf,
   baumnummerVorschlag,
@@ -125,5 +129,25 @@ describe("SumUp", () => {
     expect(sumupRueckmeldung("?smp-status=success&foreign-tx-id=abc")).toEqual({ erfolg: true, vorgang: "abc", meldung: "" });
     expect(sumupRueckmeldung("?smp-status=failed&smp-message=Abbruch&foreign-tx-id=abc")?.erfolg).toBe(false);
     expect(sumupRueckmeldung("?x=1")).toBeNull();
+  });
+});
+
+describe("Orte und Straßen", () => {
+  const strassen = [
+    { id: "1", name: "Hauptstraße", ort: "Werdohl", plz: "58791" },
+    { id: "2", name: "Altes Feld", ort: "" },
+    { id: "3", name: "Hauptstraße", ort: "Neuenrade", plz: "58809" },
+    { id: "4", name: "Erste Straße", ort: "Neuenrade", plz: "58809" },
+  ];
+  test("Vorschläge nur aus dem gewählten Ort (ohne Ort = Standardort)", () => {
+    expect(strassenImOrt(strassen, "Werdohl", "Werdohl").map((s) => s.id)).toEqual(["1", "2"]);
+    expect(strassenImOrt(strassen, "neuenrade", "Werdohl").map((s) => s.id)).toEqual(["3", "4"]);
+    expect(strassenImOrt(strassen, "Altena", "Werdohl")).toEqual([]);
+  });
+  test("Orte, PLZ, Schreibweise", () => {
+    expect(bekannteOrte(strassen, "Werdohl")).toEqual(["Neuenrade", "Werdohl"]);
+    expect(plzImOrt(strassen, "Neuenrade")).toEqual(["58809"]);
+    expect(ortNormalisieren("  neuenrade ")).toBe("Neuenrade");
+    expect(ortNormalisieren("Bad Sassendorf")).toBe("Bad Sassendorf");
   });
 });
