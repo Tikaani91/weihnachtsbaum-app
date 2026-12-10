@@ -2,31 +2,39 @@
 
 ## 1. Container starten
 
-**Variante A – Docker Compose Manager (empfohlen)**
+So ist es auf dem Server „Tower“ (192.168.0.160) eingerichtet:
 
-1. In Unraid unter *Apps* das Plugin **Docker Compose Manager** installieren.
-2. Das Repository auf den Server holen, zum Beispiel per Unraid-Terminal:
-   ```bash
-   mkdir -p /mnt/user/appdata/weihnachtsbaum && cd /mnt/user/appdata/weihnachtsbaum
-   git clone https://github.com/Tikaani91/weihnachtsbaum-app.git src
-   ```
-   Das Repo ist privat. `git clone` fragt deshalb nach Benutzername und **Personal Access Token** (GitHub → Settings → Developer settings → Fine-grained token, nur Leserechte auf dieses Repo).
-3. *Docker → Compose → Add New Stack*, als Pfad `/mnt/user/appdata/weihnachtsbaum/src` angeben, dann **Compose Up**.
-4. Der erste Build dauert einige Minuten, weil dabei auch die App gebaut wird. Danach gilt:
-   - die **App**: `http://<unraid-ip>:8090/`
-   - das **Admin-Dashboard**: `http://<unraid-ip>:8090/_/`
+| Was | Wo |
+|---|---|
+| Code | `/mnt/user/appdata/weihnachtsbaum/src` |
+| Daten (Datenbank, Backups) | `/mnt/user/appdata/weihnachtsbaum/pb_data` |
+| Compose-Stack | *Docker → Compose → weihnachtsbaum* (External folder = Code-Ordner) |
+| Image | `weihnachtsbaum-app:latest`, lokal gebaut |
 
-   Auf dem Handy lässt sich die App erst über die HTTPS-Adresse installieren (Abschnitt 3): Android/Chrome „Zum Startbildschirm hinzufügen“, iPhone/Safari „Teilen → Zum Home-Bildschirm“.
+Das Unraid-Docker hat kein **buildx**, das `docker compose build` voraussetzt. Deshalb wird das Image mit dem klassischen Builder gebaut, und Compose startet es nur (`pull_policy: never`).
 
-**Variante B – Kommandozeile**
+**Code auf den Server bringen** (ohne GitHub-Zugang auf dem Server), am PC im Repo-Ordner:
 
-```bash
-cd /mnt/user/appdata/weihnachtsbaum/src
-docker compose up -d --build
+```powershell
+git archive --format=tar.gz -o weihnachtsbaum-app.tar.gz HEAD
+Copy-Item weihnachtsbaum-app.tar.gz \\192.168.0.160\nas_robin\
 ```
 
-**Update:** `git pull`, danach in Compose Manager *Compose Up* bzw. `docker compose up -d --build`.
-Neue Datenbank-Änderungen (Migrationen) laufen beim Start automatisch.
+**Bauen und (neu) starten**, im Unraid-Terminal (Symbol `>_` oben rechts):
+
+```bash
+tar -xzf /mnt/user/nas_robin/weihnachtsbaum-app.tar.gz -C /mnt/user/appdata/weihnachtsbaum/src
+bash /mnt/user/appdata/weihnachtsbaum/src/tools/unraid/aktualisieren.sh
+rm /mnt/user/nas_robin/weihnachtsbaum-app.tar.gz
+```
+
+Das Skript baut das Image (2–3 Minuten), startet den Container neu und prüft, ob er antwortet. Die Daten bleiben erhalten, neue Datenbank-Änderungen (Migrationen) laufen beim Start automatisch.
+
+Danach gilt:
+- die **App**: `http://192.168.0.160:8090/`
+- das **Admin-Dashboard**: `http://192.168.0.160:8090/_/`
+
+Auf dem Handy lässt sich die App erst über eine HTTPS-Adresse installieren (Abschnitt 3): Android/Chrome „Zum Startbildschirm hinzufügen“, iPhone/Safari „Teilen → Zum Home-Bildschirm“.
 
 ## 2. Ersteinrichtung
 
