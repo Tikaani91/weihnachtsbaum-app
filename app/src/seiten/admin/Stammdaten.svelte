@@ -6,6 +6,7 @@
   import { aendern, anlegen, loeschen } from "../../lib/sync";
   import { herunterladen, stammkundenCsv, verkaeufeCsv } from "../../lib/auswertung";
   import { suche } from "../../lib/erfassung";
+  import { strassenLaden } from "../../lib/osm";
 
   // ---------- Saison ----------
   let saison = $state<Partial<Saison>>({});
@@ -97,6 +98,34 @@
     neuerStadtteil = "";
   }
 
+  // Straßen aus OpenStreetMap ergänzen (nur fehlende; vorhandene bleiben unverändert)
+  let osmLaeuft = $state(false);
+  let osmMeldung = $state("");
+  async function osmLaden() {
+    const ort = String(saison.ort ?? "").trim();
+    if (!ort) {
+      osmMeldung = "Bitte zuerst den Ort in der Saison eintragen.";
+      return;
+    }
+    osmLaeuft = true;
+    osmMeldung = "Lade Straßen von OpenStreetMap …";
+    try {
+      const gefunden = await strassenLaden(ort);
+      const vorhanden = new Set(($letzteStrassen ?? []).map((s) => String(s.name).toLowerCase()));
+      const neu = gefunden.filter((s) => !vorhanden.has(s.name.toLowerCase()));
+      for (const s of neu) {
+        await anlegen("strassen", { name: s.name, stadtteil: "", plz: saison.plz ?? "", ort, lat: s.lat, lng: s.lng });
+      }
+      osmMeldung = gefunden.length
+        ? `${neu.length} Straßen neu eingetragen, ${gefunden.length - neu.length} waren schon da.`
+        : `Keine Straßen für „${ort}“ gefunden – stimmt der Ortsname?`;
+    } catch (err) {
+      osmMeldung = navigator.onLine ? String(err instanceof Error ? err.message : err) : "Dafür wird Internet benötigt.";
+    } finally {
+      osmLaeuft = false;
+    }
+  }
+
   // ---------- Export ----------
   const datum = () => new Date().toISOString().slice(0, 10);
   function exportVerkaeufe() {
@@ -177,7 +206,9 @@
     <button class="knopf" onclick={strasseAnlegen} aria-label="Straße hinzufügen" title="Straße hinzufügen">➕</button>
   </div>
   {#if strassenTreffer.length}<p class="hinweis">Vorhanden: {strassenTreffer.map((s) => s.name).join(", ")}</p>{/if}
-  <p class="hinweis">Das komplette Verzeichnis wird beim Umzug aus dem Google Sheet importiert.</p>
+  <button class="knopf" onclick={osmLaden} disabled={osmLaeuft}>🗺️ Straßen von {saison.ort || "…"} aus OpenStreetMap laden</button>
+  {#if osmMeldung}<p class="hinweis">{osmMeldung}</p>{/if}
+  <p class="hinweis">Lädt alle Straßennamen des Ortes (mit Kartenposition) und ergänzt nur fehlende. Übertragen wird nur der Ortsname.</p>
 </div>
 
 <!-- Export -->

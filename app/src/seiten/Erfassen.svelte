@@ -44,6 +44,7 @@
   let fertig = $state<{ baum_nr: number; wechselgeld: number; lieferung: boolean } | null>(null);
   let nameFokus = $state(false);
   let strasseSuche = $state("");
+  let strasseGewaehlt = $state(false); // aus der Vorschlagsliste übernommen
   let status = $state<Status>("neu"); // nur Admin, nur beim Bearbeiten
 
   const stammkunden = liveQuery(() => db.stammkunden.toArray());
@@ -57,7 +58,9 @@
     nameFokus && !e.stammkunde ? suche($stammkunden ?? [], e.name, (k: Basis) => stammkundeAnzeige(k)) : []
   );
   const strassenTreffer = $derived(
-    strasseSuche !== e.strasse ? suche($strassen ?? [], strasseSuche, (s: Basis) => String(s.name)) : []
+    strasseGewaehlt
+      ? []
+      : suche($strassen ?? [], strasseSuche, (s: Basis) => String(s.name)).filter((s) => String(s.name) !== strasseSuche.trim())
   );
   const zeigeBezahlung = $derived(e.lieferung === false || (e.lieferung === true && !!e.adresse.trim()));
   const wg = $derived(wechselgeld(e.geld_erhalten, e.preis));
@@ -159,6 +162,13 @@
   function strasseWaehlen(s: Basis) {
     e.strasse = String(s.name);
     strasseSuche = e.strasse;
+    strasseGewaehlt = true;
+  }
+
+  // Straße darf auch frei eingetippt werden (z. B. wenn sie nicht im Verzeichnis steht)
+  function strasseGetippt() {
+    strasseGewaehlt = false;
+    e.strasse = strasseSuche.trim();
   }
 
   function geldAendern(delta: number) {
@@ -210,6 +220,7 @@
     geldManuell = false;
     nummerVorlaeufig = false;
     strasseSuche = "";
+    strasseGewaehlt = false;
     e = leererEntwurf(neueId());
     if (!$geraet.sumup) e.bezahlart = "bar";
     window.scrollTo({ top: 0 });
@@ -313,15 +324,18 @@
         {#if !e.stammkunde && !e.online_bestellung}
           <div class="zeile2">
             <div class="feld breit2">
-              <label for="strasse">Straße suchen</label>
-              <input id="strasse" type="text" autocomplete="off" bind:value={strasseSuche} oninput={() => (e.strasse = "")} />
+              <label for="strasse">Straße</label>
+              <input id="strasse" type="text" autocomplete="off" bind:value={strasseSuche} oninput={strasseGetippt} placeholder="tippen oder suchen" />
               {#each strassenTreffer as s (s.id)}
                 <button class="vorschlag" onclick={() => strasseWaehlen(s)}>{s.name}{#if s.stadtteil}<span class="hinweis"> · {s.stadtteil}</span>{/if}</button>
               {/each}
+              {#if ($strassen?.length ?? 0) === 0 && strasseSuche.trim().length >= 2}
+                <span class="hinweis">Straßenverzeichnis ist noch leer – einfach weiter tippen.</span>
+              {/if}
             </div>
             <div class="feld schmal">
               <label for="hnr">Nr.</label>
-              <input id="hnr" type="text" maxlength="5" bind:value={e.hausnummer} disabled={!e.strasse} />
+              <input id="hnr" type="text" inputmode="text" maxlength="5" bind:value={e.hausnummer} />
             </div>
           </div>
         {/if}
