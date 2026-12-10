@@ -184,6 +184,13 @@ async function senden(): Promise<void> {
 }
 
 async function markiereFehler(e: OutboxEintrag, text: string): Promise<void> {
+  if (e.op === "create" && e.collection === "strassen") {
+    // Straße gab es schon (z. B. zwei Geräte haben denselben Ort gleichzeitig geladen) – einfach verwerfen,
+    // der vorhandene Eintrag kommt beim nächsten Abgleich vom Server.
+    await db.outbox.where("recordId").equals(e.recordId).delete();
+    await tabelle(e.collection).delete(e.recordId);
+    return;
+  }
   if (e.op === "create") {
     // Neuanlage abgelehnt: NICHT verwerfen (z. B. verkaufter Baum), sondern zur Korrektur markieren
     await db.outbox.where("recordId").equals(e.recordId).filter((x) => x.nr !== e.nr).delete();

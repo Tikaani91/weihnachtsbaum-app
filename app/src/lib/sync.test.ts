@@ -234,6 +234,14 @@ describe("Kein Datenverlust", () => {
     expect(get(syncZustand).fehler).toBe(0);
   });
 
+  test("Doppelte Straße wird still verworfen (kein 'abgelehnt')", async () => {
+    server.ablehnenNeu = (d) => (d.name === "Hauptstraße" ? "nicht eindeutig" : null);
+    const id = await anlegen("strassen", { name: "Hauptstraße", ort: "Werdohl" });
+    await abgleichen();
+    expect(await db.strassen.get(id)).toBeUndefined();
+    expect(get(syncZustand).fehler).toBe(0);
+  });
+
   test("Abgelehnte Neuanlage nur auf ausdrücklichen Wunsch verwerfen", async () => {
     server.ablehnenNeu = () => "abgelehnt";
     const id = await anlegen("verkaeufe", { lieferung: false, preis: 10 });

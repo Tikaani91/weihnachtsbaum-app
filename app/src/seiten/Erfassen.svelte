@@ -145,46 +145,69 @@
     if (e.strasse && e.hausnummer.trim()) e.adresse = adresseBilden(e.strasse, e.hausnummer, e.plz, e.ort);
   });
 
-  /** Ort wurde geändert (Feld verlassen/Enter): PLZ setzen, ggf. Straßen des Ortes nachladen. */
+  /** Ort wurde geändert (Feld verlassen/Enter): PLZ setzen, Straßen des Ortes bei Bedarf nachladen. */
   async function ortGeaendert() {
     const ort = ortNormalisieren(e.ort);
     e.ort = ort;
     ortHinweis = "";
     strasseGewaehlt = false;
     if (!ort) return;
-    if (ort.toLowerCase() === standardOrt.toLowerCase()) {
-      e.plz = $aktiveSaison?.plz ?? e.plz;
-      return;
-    }
+    const istStandard = ort.toLowerCase() === standardOrt.toLowerCase();
     const bekannt = plzImOrt($strassen ?? [], ort);
-    if (bekannt.length === 1) e.plz = bekannt[0];
-    else if (bekannt.length === 0 && strassenImOrt($strassen ?? [], ort, standardOrt).length === 0) e.plz = "";
-    if (strassenImOrt($strassen ?? [], ort, standardOrt).length > 0) return; // schon im Verzeichnis
+    if (istStandard) e.plz = $aktiveSaison?.plz ?? e.plz;
+    else if (bekannt.length === 1) e.plz = bekannt[0];
+    else if (bekannt.length === 0) e.plz = "";
+    await strassenNachladen(ort);
+  }
 
+  // Für welche Orte in dieser Sitzung schon automatisch geladen wurde (nicht dauernd neu versuchen)
+  const versucht = new Set<string>();
+
+  /** Straßen eines Ortes aus OpenStreetMap holen, falls das Verzeichnis für den Ort leer ist. */
+  async function strassenNachladen(ort: string, erzwingen = false) {
+    if (!ort || ortLaedt) return;
+    if (!erzwingen && strassenImOrt($strassen ?? [], ort, standardOrt).length > 0) return; // schon im Verzeichnis
+    versucht.add(ort.toLowerCase());
     if (!navigator.onLine) {
-      ortHinweis = "Ohne Internet keine Straßenvorschläge für diesen Ort – Straße und PLZ einfach eintippen.";
+      ortHinweis = `Ohne Internet keine Straßenvorschläge für ${ort} – Straße einfach eintippen.`;
       return;
     }
     ortLaedt = true;
-    ortHinweis = `Lade Straßen von ${ort} …`;
+    ortHinweis = `Lade Straßen von ${ort} … (dauert ein paar Sekunden)`;
     try {
       const { strassen: gefunden, plz } = await strassenLaden(ort);
       if (gefunden.length === 0) {
         ortHinweis = `Für „${ort}“ keine Straßen gefunden – Schreibweise prüfen oder Straße einfach eintippen.`;
         return;
       }
-      const eindeutigePlz = plz.length === 1 ? plz[0] : "";
-      for (const st of gefunden) {
-        await anlegen("strassen", { name: st.name, stadtteil: "", plz: eindeutigePlz, ort, lat: st.lat, lng: st.lng });
+      const istStandard = ort.toLowerCase() === standardOrt.toLowerCase();
+      const ortPlz = istStandard ? ($aktiveSaison?.plz ?? "") : plz.length === 1 ? plz[0] : "";
+      const vorhanden = new Set(strassenImOrt($strassen ?? [], ort, standardOrt).map((x) => String(x.name).toLowerCase()));
+      const neu = gefunden.filter((st) => !vorhanden.has(st.name.toLowerCase()));
+      for (const st of neu) {
+        await anlegen("strassen", { name: st.name, stadtteil: "", plz: ortPlz, ort, lat: st.lat, lng: st.lng });
       }
-      if (e.ort === ort && !e.plz) e.plz = eindeutigePlz || plz[0] || "";
-      ortHinweis = `${gefunden.length} Straßen von ${ort} geladen.` + (plz.length > 1 ? " Mehrere Postleitzahlen – bitte PLZ prüfen." : "");
+      if (e.ort === ort && !e.plz) e.plz = ortPlz || plz[0] || "";
+      ortHinweis =
+        `✓ ${gefunden.length} Straßen von ${ort} geladen – jetzt einfach die Straße eintippen.` +
+        (!istStandard && plz.length > 1 ? " Mehrere Postleitzahlen – bitte PLZ prüfen." : "");
     } catch (err) {
-      ortHinweis = (err instanceof Error ? err.message : String(err)) + " Straße und PLZ einfach eintippen.";
+      ortHinweis = (err instanceof Error ? err.message : String(err)) + " Straße einfach eintippen.";
     } finally {
       ortLaedt = false;
     }
   }
+
+  // Automatisch nachladen, sobald für den gewählten Ort keine Straßen im Verzeichnis sind
+  // (gilt auch für den vorausgewählten Standardort, z. B. Werdohl)
+  $effect(() => {
+    const ort = e.ort;
+    const liste = $strassen;
+    if (!geladen || e.lieferung !== true || !ort || !liste || ortLaedt) return;
+    if (e.stammkunde || e.online_bestellung || versucht.has(ort.toLowerCase())) return;
+    if (strassenImOrt(liste, ort, standardOrt).length === 0) void strassenNachladen(ort);
+  });
+
 
   // "Geld erhalten" vorschlagen (Preis auf 10 € aufgerundet), solange nicht von Hand geändert
   $effect(() => {
@@ -407,7 +430,10 @@
               </datalist>
             </div>
           </div>
-          {#if ortHinweis}<p class="hinweis" class:laedt={ortLaedt}>{ortHinweis}</p>{/if}
+          {#if ortHinweis}<p class="hinweis">{ortHinweis}</p>{/if}
+          {#if !ortLaedt && e.ort && strassenDesOrts.length === 0}
+            <button class="knopf breit" onclick={() => strassenNachladen(e.ort, true)}>🗺️ Straßen von {e.ort} laden</button>
+          {/if}
           <div class="zeile2">
             <div class="feld breit2">
               <label for="strasse">Straße{#if e.ort}{" in " + e.ort}{/if}</label>
