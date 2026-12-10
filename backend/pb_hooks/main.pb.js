@@ -122,6 +122,23 @@ onRecordUpdateRequest((e) => {
 }, "users");
 
 // ---------------------------------------------------------------------------
+// Fahrer: Name säubern, keine Doppelten (Groß/Klein egal), neu = aktiv
+// ---------------------------------------------------------------------------
+onRecordCreateRequest((e) => {
+  const name = e.record.getString("name").trim().replace(/\s+/g, " ");
+  if (name.length < 2) throw new BadRequestError("Bitte einen Namen mit mindestens 2 Zeichen eingeben.");
+  e.record.set("name", name);
+  e.record.set("aktiv", true);
+  // "~" heißt "enthält" (ohne Groß/Klein) – darum danach genau vergleichen
+  const aehnliche = e.app.findRecordsByFilter("fahrer", "name ~ {:n}", "", 50, 0, { n: name });
+  for (let i = 0; i < aehnliche.length; i++) {
+    const vorhanden = aehnliche[i].getString("name");
+    if (vorhanden.toLowerCase() === name.toLowerCase()) throw new BadRequestError("Diesen Fahrer gibt es schon: " + vorhanden);
+  }
+  e.next();
+}, "fahrer");
+
+// ---------------------------------------------------------------------------
 // Baumnummern reservieren (für Erfassung ohne Netz)
 // POST /api/wb/baumnummern  { "anzahl": 5, "geraet": "Kasse 1" }
 // -> { "saison": "<id>", "nummern": [12, 13, 14, 15, 16] }

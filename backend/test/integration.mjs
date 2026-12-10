@@ -144,5 +144,14 @@ fail(await api("PATCH", `/api/collections/saisons/records/${saisonId}`, vk.token
 ok(await api("PATCH", `/api/collections/saisons/records/${saisonId}`, ad.token, { startbestand: 300 }), "Saison ändern als Admin");
 log("Saison-Einstellungen nur durch Admin änderbar");
 
+// --- Fahrer tragen sich selbst ein ---
+const neuF = ok(await api("POST", "/api/collections/fahrer/records", vk.token, { name: "  Neuer   Fahrer ", aktiv: false }), "Fahrer selbst anlegen");
+assert.equal(neuF.name, "Neuer Fahrer");
+assert.equal(neuF.aktiv, true);
+fail(await api("POST", "/api/collections/fahrer/records", fa.token, { name: "neuer fahrer" }), 400, "Doppelter Fahrer");
+fail(await api("POST", "/api/collections/fahrer/records", null, { name: "Gast" }), 400, "Fahrer ohne Login");
+fail(await api("PATCH", `/api/collections/fahrer/records/${neuF.id}`, vk.token, { aktiv: false }), 404, "Fahrer ändern als Verkauf");
+log("Fahrer können sich selbst eintragen (ohne Doppelte), ändern nur Admin");
+
 console.log(`\nAlle ${schritt} Prüfungen bestanden.`);
 void adm;

@@ -7,7 +7,7 @@
   import { abgleichen, aendern, fehlerVerwerfen, neuanlageVerwerfen, syncZustand } from "../lib/sync";
   import { gehe } from "../lib/navigation";
   import Login from "./Login.svelte";
-  import { abmelden, benutzer, profilAendern, type Rolle } from "../lib/verbindung";
+  import { abmelden, benutzer, fahrerAnlegenUndWaehlen, profilAendern, type Rolle } from "../lib/verbindung";
 
   const abgelehnt = liveQuery(() => db.outbox.filter((e) => !!e.fehler).toArray());
 
@@ -21,6 +21,21 @@
       await profilAendern(daten);
     } catch (err) {
       meldung = navigator.onLine ? fehlertext(err) : "Rolle und Fahrer lassen sich nur mit Internet ändern.";
+    } finally {
+      speichert = false;
+    }
+  }
+
+  let neuerName = $state("");
+
+  async function eigenenNamenEintragen() {
+    meldung = "";
+    speichert = true;
+    try {
+      await fahrerAnlegenUndWaehlen(neuerName);
+      neuerName = "";
+    } catch (err) {
+      meldung = navigator.onLine ? fehlertext(err) : "Den Namen eintragen geht nur mit Internet.";
     } finally {
       speichert = false;
     }
@@ -78,8 +93,15 @@
               <option value={f.id}>{f.name}</option>
             {/each}
           </select>
-          {#if $benutzer.rolle === "fahrer" && !$benutzer.fahrer}<span class="fehler">Bitte auswählen.</span>{/if}
+          {#if $benutzer.rolle === "fahrer" && !$benutzer.fahrer}<span class="fehler">Bitte auswählen oder unten eintragen.</span>{/if}
         </div>
+        <details class="neuer-fahrer" open={!$benutzer.fahrer && ($fahrerListe?.length ?? 0) === 0}>
+          <summary>Dein Name fehlt in der Liste?</summary>
+          <div class="eintragen">
+            <input type="text" placeholder="Vorname" maxlength="50" bind:value={neuerName} aria-label="Eigener Fahrername" />
+            <button class="knopf primaer" disabled={speichert || neuerName.trim().length < 2} onclick={eigenenNamenEintragen}>Eintragen</button>
+          </div>
+        </details>
       {/if}
       {#if meldung}<p class="fehler">{meldung}</p>{/if}
     </div>
@@ -148,6 +170,25 @@
   .umschalter {
     display: flex;
     gap: 0.5rem;
+  }
+  .neuer-fahrer summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    color: var(--gruen);
+    font-weight: 600;
+  }
+  .eintragen {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .eintragen input {
+    flex: 1;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 0.8rem;
+    border: 1px solid var(--rand);
+    border-radius: var(--radius);
   }
   .warnung {
     border-color: var(--rot);

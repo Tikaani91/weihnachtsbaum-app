@@ -155,6 +155,23 @@ export async function abmelden(ohneRueckfrage = false): Promise<boolean> {
   return true;
 }
 
+/**
+ * Eigenen Fahrernamen eintragen und sich selbst zuordnen (nur online).
+ * Gibt es den Namen schon (Groß/Klein egal), wird der vorhandene gewählt.
+ */
+export async function fahrerAnlegenUndWaehlen(name: string): Promise<void> {
+  const sauber = name.trim().replace(/\s+/g, " ");
+  if (sauber.length < 2) throw new Error("Bitte einen Namen mit mindestens 2 Zeichen eingeben.");
+  const vorhanden = (await db.fahrer.toArray()).find((f) => f.name.toLowerCase() === sauber.toLowerCase());
+  let id = vorhanden?.id;
+  if (!id) {
+    const neu = await pb.collection("fahrer").create({ name: sauber, aktiv: true });
+    await uebernehmen("fahrer", neu);
+    id = neu.id;
+  }
+  await profilAendern({ fahrer: id });
+}
+
 /** Eigenes Profil ändern (nur online möglich). */
 export async function profilAendern(daten: Partial<Pick<Benutzer, "rolle" | "fahrer">>): Promise<void> {
   const id = pb.authStore.record?.id;
