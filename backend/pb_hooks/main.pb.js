@@ -107,6 +107,21 @@ onRecordCreate((e) => {
   e.next();
 }, "users");
 
+// Registrierung: Wer sich selbst anmeldet, ist "Verkauf" und wartet auf Freigabe.
+// Legt ein Admin (oder der Superuser im Dashboard) das Konto an, ist es sofort freigegeben.
+onRecordCreateRequest((e) => {
+  const K = require(`${__hooks}/lib/kontext.js`);
+  if (K.rolleVon(e) === "admin") {
+    e.record.set("freigegeben", true);
+  } else {
+    e.record.set("rolle", "verkauf");
+    e.record.set("kassengeraet", false);
+    e.record.set("fahrer", "");
+    e.record.set("freigegeben", false);
+  }
+  e.next();
+}, "users");
+
 onRecordUpdateRequest((e) => {
   const R = require(`${__hooks}/lib/regeln.js`);
   const K = require(`${__hooks}/lib/kontext.js`);
@@ -115,6 +130,7 @@ onRecordUpdateRequest((e) => {
     rolle: r.getString("rolle"),
     fahrer: r.getString("fahrer"),
     kassengeraet: r.getBool("kassengeraet"),
+    freigegeben: r.getBool("freigegeben"),
   });
   const fehler = R.pruefeProfilAenderung(werte(alt), werte(e.record), K.rolleVon(e) === "admin");
   if (fehler) throw new ForbiddenError(fehler);
@@ -152,6 +168,9 @@ routerAdd(
     const anzahl = Math.min(Math.max(parseInt(body.anzahl || 1, 10) || 1, 1), 20);
     const geraet = String(body.geraet || "").slice(0, 50);
     const benutzer = e.auth ? e.auth.id : "";
+    if (!e.hasSuperuserAuth() && !(e.auth && e.auth.getBool("freigegeben"))) {
+      throw new ForbiddenError("Konto noch nicht freigegeben.");
+    }
 
     let saisonId = "";
     const nummern = [];

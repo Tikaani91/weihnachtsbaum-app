@@ -5,9 +5,9 @@
 1. Die App-Adresse im Browser öffnen (vom Admin).
    - **Android (Chrome):** Menü ⋮ → *Zum Startbildschirm hinzufügen*
    - **iPhone (Safari):** Teilen-Symbol → *Zum Home-Bildschirm*
-2. App über das neue Symbol 🌲 öffnen und mit den Zugangsdaten anmelden.
+2. App über das neue Symbol 🌲 öffnen. Beim ersten Mal **„Jetzt registrieren“** (Name, E-Mail, Passwort). Dann wartet das Konto, bis ein Admin es freigibt – danach geht es automatisch weiter.
 3. **⚙️ Einstellungen:**
-   - Rolle wählen (Verkauf oder Fahrer), Fahrer wählen dazu ihren Namen
+   - Rolle wählen (Verkauf oder Fahrer). Fahrer wählen ihren Namen – fehlt er, unter „Dein Name fehlt in der Liste?“ eintragen
    - Gerätename (z. B. „Kasse 1“)
    - „SumUp installiert“ anhaken, falls auf dem Gerät mit Karte kassiert wird
    - Navigations-App wählen
@@ -41,5 +41,5 @@ Ohne Netz geht alles weiter, die App gleicht später automatisch ab.
 
 ## Admin
 
-- **📋 Übersicht:** Liste (Suche, Filter, Bearbeiten, Löschen), Karte, Zahlen (Umsatz, Fahrer), Stammdaten (Saison, Fahrer, Stammkunden, Straßen, CSV-Export)
+- **📋 Übersicht:** Liste (Suche, Filter, Bearbeiten, Löschen), Karte, Zahlen (Umsatz, Fahrer), **👥 Konten** (neue Registrierungen freigeben, Rolle, Kassengerät, sperren), Daten (Saison, Fahrer, Stammkunden, Straßen, CSV-Export)
 - **Benutzerkonten und Datensicherung:** im Admin-Dashboard unter `/_/`

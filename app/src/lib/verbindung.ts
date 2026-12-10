@@ -4,6 +4,7 @@ import type { RecordModel } from "pocketbase";
 import { pb, istNetzfehler } from "./pb";
 import { allesLoeschen, db, SYNC_COLLECTIONS, type SyncCollection } from "./db";
 import { abgleichen, anstossen, serverSetzen, syncZustand, uebernehmen, vollerAbgleich, type Server } from "./sync";
+export type { Server };
 
 export type Rolle = "verkauf" | "fahrer" | "admin";
 
@@ -14,6 +15,7 @@ export interface Benutzer {
   rolle: Rolle;
   fahrer: string;
   kassengeraet: boolean;
+  freigegeben: boolean;
 }
 
 function alsBenutzer(r: RecordModel | null): Benutzer | null {
@@ -25,6 +27,7 @@ function alsBenutzer(r: RecordModel | null): Benutzer | null {
     rolle: (r.rolle || "verkauf") as Rolle,
     fahrer: r.fahrer ?? "",
     kassengeraet: !!r.kassengeraet,
+    freigegeben: !!r.freigegeben,
   };
 }
 
@@ -117,6 +120,20 @@ export async function starten(): Promise<void> {
   liveUpdatesStarten().catch(() => {
     /* ohne Netz: wird über PB_CONNECT/online nachgeholt */
   });
+}
+
+/** Neues Konto anlegen (wartet danach auf Freigabe durch einen Admin) und gleich anmelden. */
+export async function registrieren(name: string, email: string, passwort: string): Promise<void> {
+  await pb.collection("users").create({ name: name.trim(), email: email.trim(), password: passwort, passwordConfirm: passwort });
+  await anmelden(email.trim(), passwort);
+}
+
+/** Beim Server nachfragen, ob das Konto inzwischen freigegeben ist. */
+export async function freigabePruefen(): Promise<boolean> {
+  await pb.collection("users").authRefresh();
+  const frei = !!pb.authStore.record?.freigegeben;
+  if (frei) vollerAbgleich();
+  return frei;
 }
 
 export async function anmelden(email: string, passwort: string): Promise<void> {

@@ -153,5 +153,32 @@ fail(await api("POST", "/api/collections/fahrer/records", null, { name: "Gast" }
 fail(await api("PATCH", `/api/collections/fahrer/records/${neuF.id}`, vk.token, { aktiv: false }), 404, "Fahrer ändern als Verkauf");
 log("Fahrer können sich selbst eintragen (ohne Doppelte), ändern nur Admin");
 
+// --- Selbstregistrierung mit Freigabe ---
+const neuEmail = `reg-${Date.now()}@test.local`;
+ok(await api("POST", "/api/collections/users/records", null, {
+  email: neuEmail, password: pw, passwordConfirm: pw, name: "Neu", rolle: "admin", freigegeben: true, kassengeraet: true,
+}), "Registrierung");
+let reg = await login(neuEmail);
+assert.equal(reg.record.freigegeben, false);
+assert.equal(reg.record.rolle, "verkauf");
+assert.equal(reg.record.kassengeraet, false);
+assert.equal((await api("GET", "/api/collections/verkaeufe/records", reg.token)).data.items.length, 0);
+assert.equal((await api("GET", "/api/collections/saisons/records", reg.token)).data.items.length, 0);
+fail(await api("POST", "/api/collections/verkaeufe/records", reg.token, { lieferung: false, preis: 30 }), 400, "Anlegen ohne Freigabe");
+fail(await api("POST", "/api/wb/baumnummern", reg.token, { anzahl: 1 }), 403, "Baumnummern ohne Freigabe");
+fail(await api("POST", "/api/collections/fahrer/records", reg.token, { name: "Unfreigegeben" }), 400, "Fahrer ohne Freigabe");
+fail(await users(reg.token, reg.record.id, { freigegeben: true }), 403, "Selbst freigeben");
+log("Registrierung: Konto entsteht als Verkauf, ohne Freigabe keine Daten, selbst freigeben verboten");
+
+const sichtbar = ok(await api("GET", `/api/collections/users/records/${reg.record.id}`, ad.token), "Admin sieht Konto");
+assert.equal(sichtbar.email, neuEmail); // Admin sieht die E-Mail (manageRule)
+ok(await users(ad.token, reg.record.id, { freigegeben: true, rolle: "fahrer" }), "Admin gibt frei");
+reg = await login(neuEmail);
+assert.equal(reg.record.freigegeben, true);
+assert.ok((await api("GET", "/api/collections/verkaeufe/records", reg.token)).data.items.length > 0);
+ok(await users(ad.token, reg.record.id, { freigegeben: false }), "Admin sperrt");
+assert.equal((await api("GET", "/api/collections/verkaeufe/records", reg.token)).data.items.length, 0);
+log("Freigabe durch Admin: danach Zugriff; Sperren nimmt ihn wieder weg");
+
 console.log(`\nAlle ${schritt} Prüfungen bestanden.`);
 void adm;

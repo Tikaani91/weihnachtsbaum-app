@@ -11,6 +11,7 @@
   import Einstellungen from "./seiten/Einstellungen.svelte";
   import Erfassen from "./seiten/Erfassen.svelte";
   import Uebersicht from "./seiten/Uebersicht.svelte";
+  import WarteAufFreigabe from "./seiten/WarteAufFreigabe.svelte";
 
   // Rücksprung aus der SumUp-App (/sumup?smp-status=…) vor allem anderen auswerten
   sumupRueckmeldungMerken();
@@ -31,6 +32,8 @@
 
 {#if !$benutzer}
   <Login />
+{:else if !$benutzer.freigegeben}
+  <WarteAufFreigabe />
 {:else}
   <Kopf />
   <main>

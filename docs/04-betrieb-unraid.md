@@ -43,8 +43,9 @@ Auf dem Handy lässt sich die App erst über eine HTTPS-Adresse installieren (Ab
    ```bash
    docker exec -it weihnachtsbaum /pb/pocketbase superuser upsert DEINE@MAIL STARKES-PASSWORT --dir=/pb_data
    ```
-2. Im Dashboard unter **fahrer** die Fahrer anlegen (Name, aktiv).
-3. Unter **users** die Benutzer anlegen: E-Mail/Passwort, `rolle` (verkauf / fahrer / admin), bei Fahrern `fahrer` verknüpfen, beim Kassen-Gerät `kassengeraet` anhaken.
+2. **Ersten Admin festlegen:** In der App auf „Jetzt registrieren“ tippen und ein eigenes Konto anlegen. Dann im Dashboard unter **users** dieses Konto öffnen, `rolle` = **admin** setzen und `freigegeben` anhaken.
+3. **Alle anderen** registrieren sich selbst in der App. Der Admin gibt sie in der App frei: *Übersicht → 👥 Konten → „✓ als Verkauf“ / „✓ als Fahrer“*. Dort lässt sich auch das Kassengerät festlegen oder ein Konto sperren.
+   Fahrer tragen ihren Namen selbst ein: *Einstellungen → „Dein Name fehlt in der Liste?“*.
 4. Unter **saisons** die Saison prüfen: Startbestand, Baumnummer-Obergrenze, Preisgrenzen, PLZ/Ort.
    Für Kartenzahlung den **SumUp-Affiliate-Key** in `sumup_affiliate_key` eintragen. Den Key legt der Inhaber des SumUp-Händlerkontos im SumUp-Entwicklerbereich an (Stichwort „Affiliate Key“); als App-Kennung die Adresse der App angeben, z. B. `baum.deine-domain.de`.
 5. *Settings → Backups*: **automatisches Backup** täglich einschalten, z. B. mit Cron `0 3 * * *`, 7 Backups behalten.

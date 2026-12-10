@@ -86,6 +86,7 @@ function pruefeFahrerAenderung(altListe, neuListe, neuStatus, rolle, altStatus) 
  */
 function pruefeProfilAenderung(alt, neu, istAdmin) {
   if (istAdmin) return null;
+  if (!!alt.freigegeben !== !!neu.freigegeben) return "Freigeben kann nur ein Admin.";
   if (alt.kassengeraet !== neu.kassengeraet) return "Die Kassengerät-Einstellung kann nur ein Admin ändern.";
   if (alt.rolle !== neu.rolle) {
     if (alt.kassengeraet) return "Auf einem Kassengerät ist die Rolle fest eingestellt.";

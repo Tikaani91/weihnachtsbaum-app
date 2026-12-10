@@ -66,6 +66,8 @@ test("Profil: Rolle Verkauf <-> Fahrer selbst wechselbar, Admin nicht", () => {
   assert.equal(R.pruefeProfilAenderung(basis, { ...basis, rolle: "fahrer" }, false), null);
   assert.notEqual(R.pruefeProfilAenderung(basis, { ...basis, rolle: "admin" }, false), null);
   assert.notEqual(R.pruefeProfilAenderung(basis, { ...basis, kassengeraet: true }, false), null);
+  assert.notEqual(R.pruefeProfilAenderung({ ...basis, freigegeben: false }, { ...basis, freigegeben: true }, false), null);
+  assert.equal(R.pruefeProfilAenderung({ ...basis, freigegeben: false }, { ...basis, freigegeben: true }, true), null);
   const kasse = { ...basis, kassengeraet: true };
   assert.notEqual(R.pruefeProfilAenderung(kasse, { ...kasse, rolle: "fahrer" }, false), null);
   assert.equal(R.pruefeProfilAenderung(kasse, { ...kasse, rolle: "fahrer" }, true), null);

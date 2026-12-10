@@ -6,6 +6,7 @@
 function rolleVon(e) {
   if (e.hasSuperuserAuth && e.hasSuperuserAuth()) return "admin";
   if (!e.auth) return "";
+  if (e.auth.collection().name === "users" && !e.auth.getBool("freigegeben")) return ""; // noch nicht freigegeben
   return e.auth.getString("rolle") || "verkauf";
 }
 
